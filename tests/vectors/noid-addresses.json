@@ -1,0 +1,46 @@
+{
+  "source": "Official Parano1d web wallet (web.parano1d.org /assets/wallet.wasm, ops unlock + deriveAddresses), captured 2026-11-19 with throwaway test keys. Never fund these.",
+  "vectors": [
+    {
+      "master": "0000000000000000000000000000000000000000000000000000000000000000",
+      "addresses": [
+        "o1rujxarvejc9jhfgwnh7hxf9kg2s94hhky2hrsjf4hwfep543y7lsl4x52t",
+        "o1cc6ycskf7gwj7rrtvru5zs3lkr99qhuj8ecwtkuyjjq9xyl7qvqq5r8fzn",
+        "o1t89tzjn6dzqfjp879dkuavxl4qjgmcg2hxwwjyhzcp2gs27sacqswtetgj",
+        "o188r7ft49ganxgymjyuj84754m47el3ndrcwqv8ervtka7h9a8ggqj8n67v"
+      ],
+      "keyId": "a6e4·2e58·445c·605a"
+    },
+    {
+      "master": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "addresses": [
+        "o125qayvgtmvqnlhqmqwe08dza3acaax5mct3u5h4uen3qtrds3jfset7wlk",
+        "o1k9u0dau674vcydwvt9mqsnz3s9dz996s3td95u6hdmquxnlzunqsphsdud",
+        "o10vuk5xyen3vvh80lu97f4xheayrz7tte4mk868x6scnuqsayjjqscc85up",
+        "o1gfa7xr2d8tn4ct4ktzmtwr2x8ck9fvnjhmdknzqszm0c7ra7jsesp8ctm3"
+      ],
+      "keyId": "054e·b2aa·f6e2·0459"
+    },
+    {
+      "master": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "addresses": [
+        "o1yrg945nwhtgp3vm5pqw8mvdh88v4nfe8248h8g9xtsntnsdd7mfsasp35f",
+        "o1lrdwzpc0hr3n2nxwwl9mv50as5w0fweuw3ykrcfagxkveu7jlecquuja9q",
+        "o1wfxukg4uvgyvggrvhwax692etf44a22t3yg3tcwd556ta89jtmjs8vwg44",
+        "o1cxy5warmg4grct7kxtd4fjhz4vh9sc087zv40hl74y8x0m69fp0q2v9ha7"
+      ],
+      "keyId": "7f1a·cd5c·6bd9·9033"
+    },
+    {
+      "master": "5a17c0ffee5a17c0ffee5a17c0ffee5a17c0ffee5a17c0ffee5a17c0ffee5a17",
+      "addresses": [
+        "o13zzt8arqsc2vxy3l299dpma2jmef9h867lrd24vpy900kyr8eqzqd9q3jt",
+        "o1uw7uv95mfdq4755whqquqfcd2w3y6vhmnry2u0pl7hxaq88zfn3sp2h05r",
+        "o1zqcq27n2harhr2gnswp90vphre99kkafr9k3fskw7974re4nkt0s7eyryn",
+        "o1rmlcw2xn5zcyurz9usvvpfavu6wla7maa3unwetxlsdzcy7zahdswx0mpp"
+      ],
+      "keyId": "735e·c9d3·f502·f87b"
+    }
+  ],
+  "keyIdSource": "blake3 1.x reference package, derive_key_context \"ParanO(1)d master secret fingerprint v1\" (noid_gui/src/secret.rs)"
+}

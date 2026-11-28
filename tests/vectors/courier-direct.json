@@ -1,0 +1,73 @@
+{
+ "source": "Vendor/paramo1d/courier (iOS 1.0.0-7), built and run from the app source",
+ "now_ms": 1800000000000,
+ "seedA": "0707070707070707070707070707070707070707070707070707070707070707",
+ "seedB": "0909090909090909090909090909090909090909090909090909090909090909",
+ "a": {
+  "address": "o1alice",
+  "box_key": "8cb7cf7a429761eac5416850b6d9796ea6abb59dad9350ea4a86c1ba6fbb8d68",
+  "id": "c285e5078e6a3df41e83d28c5c74704c5b153ae26c63ba98c136ecdd75e20e60",
+  "name": "Alice"
+ },
+ "b": {
+  "address": "o1bob",
+  "box_key": "fb5e97191ff9fd21e772827b763eaffa4bff3b85287aed7b00347777c3cec273",
+  "id": "eb3c77d6fd0b398b811aafd7cd63f29bf15530c142cde765bd384b4f64786250",
+  "name": "Bob"
+ },
+ "inviteA": "paramo1d://contact/eyJjb250YWN0Ijp7ImlkIjoiYzI4NWU1MDc4ZTZhM2RmNDFlODNkMjhjNWM3NDcwNGM1YjE1M2FlMjZjNjNiYTk4YzEzNmVjZGQ3NWUyMGU2MCIsImJveF9rZXkiOiI4Y2I3Y2Y3YTQyOTc2MWVhYzU0MTY4NTBiNmQ5Nzk2ZWE2YWJiNTlkYWQ5MzUwZWE0YTg2YzFiYTZmYmI4ZDY4IiwibmFtZSI6IkFsaWNlIiwiYWRkcmVzcyI6Im8xYWxpY2UifSwic2lnbmF0dXJlIjoiNGQyZTM2MGJjYzc5NzY1YjI5NGE5OTc2MDk2YzdlYTZlYTE0OTZhNDhmYWZkMWJkNzY3YTNjY2E1OTg4NWE5NTUxMWEzYzkxMDE0NzNhMmQ5MGRkOGQzYzg3MjJkOGJmMTVjMjZmYjhjOTJiOTUyMjk4MTIzYjEwYTk4NDNmMDMifQ",
+ "authPath": "/v1/inbox/x?after=4&limit=30",
+ "authA": "a4318ab30b05e9186a5d8e21e5983eb21a16848c36671d66eedb4e77668a1d95e9694348e32703288901e5cfeb72d6b4aedce1eb96a29f7f95a83c0bc0bb9d03",
+ "rustSealedAtoB": {
+  "id": "49075b4d1f24d5d7423189a5594c95717f510554393775a5361cee4020a78e6e",
+  "data": {
+   "version": 1,
+   "sender": {
+    "id": "c285e5078e6a3df41e83d28c5c74704c5b153ae26c63ba98c136ecdd75e20e60",
+    "box_key": "8cb7cf7a429761eac5416850b6d9796ea6abb59dad9350ea4a86c1ba6fbb8d68",
+    "name": "Alice",
+    "address": "o1alice"
+   },
+   "destination": {
+    "type": "direct",
+    "contact": {
+     "id": "eb3c77d6fd0b398b811aafd7cd63f29bf15530c142cde765bd384b4f64786250",
+     "box_key": "fb5e97191ff9fd21e772827b763eaffa4bff3b85287aed7b00347777c3cec273",
+     "name": "Bob",
+     "address": "o1bob"
+    }
+   },
+   "created_ms": 1800000000000,
+   "expires_ms": 1800604800000,
+   "nonce": "df45612c453363e063e5f315fbea9e1a2eb6d5e90869ee36",
+   "body": "1uKvL8gEBfOP14LZVp0HFpWupZAqm0mrE4qst3Kx0sdLUJ4Sl4fhslNQs_Vm9qhABffN9uVW5RYF6bW9v35DGlnd5yc4UpMZoz52YUIMSkD_vpxEZmQerF93oQFxWEPZq3_gyOQrkl1emqMldF6H9eKU31KK6lAQF0YUNggivOGM-qWFsLTl6Y--Li4ZRNWAVA"
+  },
+  "signature": "1d20c6acf8ea55d4f5e2e0c6544801a9b40de8a1ed8881689c4d027f64d39974f7ae65767f627bf96a5bc0c4274926d1de8c2498d5f3d6c893d828e3ebb58700"
+ },
+ "websiteSealedAtoB_openedByRust": {
+  "id": "145a85896f3a5431318d7d7e78c72489950508d71be59f73236e0c5b08b21056",
+  "data": {
+   "version": 1,
+   "sender": {
+    "id": "c285e5078e6a3df41e83d28c5c74704c5b153ae26c63ba98c136ecdd75e20e60",
+    "box_key": "8cb7cf7a429761eac5416850b6d9796ea6abb59dad9350ea4a86c1ba6fbb8d68",
+    "name": "Alice",
+    "address": "o1alice"
+   },
+   "destination": {
+    "type": "direct",
+    "contact": {
+     "id": "eb3c77d6fd0b398b811aafd7cd63f29bf15530c142cde765bd384b4f64786250",
+     "box_key": "fb5e97191ff9fd21e772827b763eaffa4bff3b85287aed7b00347777c3cec273",
+     "name": "Bob",
+     "address": "o1bob"
+    }
+   },
+   "created_ms": 1800000000000,
+   "expires_ms": 1800604800000,
+   "nonce": "926530d327043098e85c6b432bebc44a8a6620d5a0d72fce",
+   "body": "AeiZesfV9Q846OE9g3nlMZAQvIFCRxvelX4nf8WXeGS_q9L2jH0X-GoW7yjKXe_EurAJXm7UxSS0jUn9VMlKmNmQ72UXBDffwtF0OcQI3htqgiZby-gkG0Q0p1SWivoNjPb8LgLXvUU7VmeBuc_QXs3j8SJNxhabe12vfrbPpvq5F7ywcDOw_K4294NUNx4SBzWquuYKGRfd54e0pA"
+  },
+  "signature": "ed7d1bdddd05da4029b7ffd80e21dca8351172c407684e4b6f9dd8756af2533fa8c5ed06d63f0a8eb7516d6b0515a58fd02732707b9f299f5db43009c4ecc006"
+ }
+}

@@ -1,0 +1,20 @@
+const test = require('node:test'), assert = require('node:assert/strict');
+const M = require('../deploy/native-swap-math.js');
+const { quote, parseUnits, formatUnits, minOutputFromSlippage, priceImpactBps, buildQuote, assertExecutable } = M;
+test('micro units round trip', () => { assert.equal(parseUnits('1.000001'), 1000001n); assert.equal(formatUnits(1000001n), '1.000001'); });
+test('known 0.3% pool trade uses exact base-unit arithmetic', () => { const r = quote('400', '40000', '1'); const g = 1000000n, x = 400000000n, y = 40000000000n, fee = 3000n; assert.equal(r.feeUnits, fee); assert.equal(r.outputUnits, y * (g - fee) / (x + (g - fee))); });
+test('rejects dust, negatives, too many decimals, empty reserves', () => { for (const q of [['400', '40000', '0.000001'], ['0', '40000', '1'], ['400', '40000', '-1'], ['400', '40000', '1.0000001'], ['400', '40000', 'NaN']]) assert.throws(() => quote(...q)); });
+test('output stays inside reserves', () => { const r = quote('10', '20', '3'); assert.ok(r.outputUnits > 0n && r.outputUnits < parseUnits('20')); });
+test('minimum receive floors and slippage is bounded', () => { const q = quote('400', '40000', '1'); assert.equal(minOutputFromSlippage(q.outputUnits, 50), q.outputUnits * 9950n / 10000n); assert.throws(() => minOutputFromSlippage(q.outputUnits, -1)); assert.throws(() => minOutputFromSlippage(q.outputUnits, 5001)); });
+test('price impact grows with size', () => { const a = priceImpactBps('400', '40000', '1'), b = priceImpactBps('400', '40000', '100'); assert.ok(a >= 0 && a < b && b <= 10000); });
+const Q = o => buildQuote({ assetId: 'tok_ABCDEF123', inputReserve: '400', outputReserve: '40000', amount: '1', slippageBps: 50, ...o });
+test('quote requires an exact asset id, not a ticker', () => { assert.throws(() => Q({ assetId: 'ABC' }), /asset ID/); assert.throws(() => Q({ assetId: '<script>' })); });
+test('manual-reserve quotes are never executable', () => { assert.throws(() => assertExecutable(Q()), /not from a verified node/); });
+test('verified quote expires and is invalidated by pool movement', () => {
+  const q = Q({ reserveSource: 'node-verified', reserveHeight: 100, observedAt: 1000, ttlMs: 30000 });
+  assert.equal(assertExecutable(q, { now: 2000, currentReserveHeight: 100 }), true);
+  assert.throws(() => assertExecutable(q, { now: 31000, currentReserveHeight: 100 }), /expired/);
+  assert.throws(() => assertExecutable(q, { now: 2000, currentReserveHeight: 101 }), /changed/);
+  assert.throws(() => Q({ ttlMs: 10 }), /lifetime/);
+  assert.ok(Object.isFrozen(q));
+});

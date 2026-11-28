@@ -1,0 +1,31 @@
+*{box-sizing:border-box}body{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale}
+:root{--bg:#020706;--bg2:#06140d;--ink:#e9f9e2;--sec:#a9b8ac;--mute:#6f857b;--acc:#30e374;--acc2:#9bf5b9;--line:#21382c;--btn:#0c1a14;--grid:rgba(48,227,116,.22);--font:'DM Sans',system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;--rad:12px}
+:root[data-look=light]{--bg:#f4f7f5;--bg2:#e3efe7;--ink:#0d1a13;--sec:#3f5649;--mute:#647a6d;--acc:#00a347;--acc2:#007a35;--line:#c5d6cb;--btn:#ffffff;--grid:rgba(0,163,71,.18)}
+:root[data-look=cyber]{--bg:#03080a;--bg2:#061411;--ink:#d9fff0;--sec:#7fd8b8;--mute:#4e8c76;--acc:#00ff80;--acc2:#5dffb0;--line:#0f3b2b;--btn:#04120d;--grid:rgba(0,255,128,.28);--font:'Departure Mono',ui-monospace,Menlo,Consolas,monospace;--rad:0}
+:root[data-look=world]{--bg:#0b1519;--bg2:#10232a;--ink:#e9f9e2;--sec:#a9b8ac;--mute:#6f857b;--acc:#9bde7e;--acc2:#c8f59e;--line:#4b6358;--btn:#10211d;--grid:rgba(155,222,126,.22);--rad:6px}
+:root[data-paranoid=on]{--acc:#ff9b36;--acc2:#ffc37d;--grid:rgba(255,155,54,.22)}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--ink);font-family:var(--font)}
+.soon{position:relative;min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:max(40px,env(safe-area-inset-top)) 20px max(40px,env(safe-area-inset-bottom));overflow:hidden;isolation:isolate}
+.soon-sky{position:absolute;inset:0;z-index:-3;background:radial-gradient(ellipse 120% 60% at 50% 62%,color-mix(in srgb,var(--acc) 22%,transparent),transparent 60%),linear-gradient(180deg,var(--bg) 0%,var(--bg2) 58%,var(--bg) 100%)}
+.soon-sky::before{content:'';position:absolute;inset:0;opacity:.55;background-image:radial-gradient(1px 1px at 12% 18%,var(--ink) 50%,transparent 51%),radial-gradient(1px 1px at 28% 8%,var(--ink) 50%,transparent 51%),radial-gradient(1.5px 1.5px at 46% 22%,var(--acc2) 50%,transparent 51%),radial-gradient(1px 1px at 63% 12%,var(--ink) 50%,transparent 51%),radial-gradient(1px 1px at 79% 26%,var(--ink) 50%,transparent 51%),radial-gradient(1.5px 1.5px at 91% 9%,var(--acc2) 50%,transparent 51%),radial-gradient(1px 1px at 6% 40%,var(--ink) 50%,transparent 51%),radial-gradient(1px 1px at 87% 44%,var(--ink) 50%,transparent 51%);animation:twinkle 6s ease-in-out infinite}
+:root[data-look=light] .soon-sky::before{opacity:0}
+.soon-floor{position:absolute;left:-50%;right:-50%;bottom:-10%;height:55%;z-index:-2;transform:perspective(420px) rotateX(62deg);transform-origin:50% 0;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:64px 64px;-webkit-mask-image:linear-gradient(180deg,transparent,#000 30%,#000);mask-image:linear-gradient(180deg,transparent,#000 30%,#000);animation:run 3.2s linear infinite}
+.soon-glow{position:absolute;z-index:-1;inset:-20%;background:radial-gradient(circle at 50% 36%,color-mix(in srgb,var(--acc) 20%,transparent),transparent 42%);pointer-events:none;animation:pulse 5s ease-in-out infinite}
+.soon-logo{position:relative;width:min(380px,72vw);height:auto;filter:drop-shadow(0 0 40px color-mix(in srgb,var(--acc) 40%,transparent));animation:float 5s ease-in-out infinite}
+:root[data-look=light] .soon-logo{filter:drop-shadow(0 10px 30px rgba(0,60,30,.18))}
+.soon-kicker{position:relative;margin:26px 0 4px;font-weight:800;letter-spacing:.18em;font-size:clamp(34px,7vw,64px);line-height:1.05;color:var(--acc2);text-shadow:0 0 24px color-mix(in srgb,var(--acc) 40%,transparent)}
+:root[data-look=light] .soon-kicker{text-shadow:none;color:var(--acc)}
+h1{position:relative;margin:0 0 12px;font-size:clamp(30px,5vw,52px);letter-spacing:.02em;text-transform:uppercase}
+.soon-lead{position:relative;max-width:520px;margin:0 auto 26px;color:var(--sec);line-height:1.7;font-size:15px}
+.soon-bar{position:relative;width:min(360px,80vw);height:6px;border-radius:99px;background:color-mix(in srgb,var(--sec) 22%,transparent);overflow:hidden;margin-bottom:30px}
+:root[data-look=cyber] .soon-bar{border-radius:0}
+.soon-bar span{position:absolute;inset:0 auto 0 0;width:40%;border-radius:inherit;background:linear-gradient(90deg,var(--acc),var(--acc2));animation:slide 2.4s ease-in-out infinite}
+.soon-actions{position:relative;display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.soon-btn{display:inline-flex;align-items:center;justify-content:center;min-width:200px;padding:14px 22px;border-radius:var(--rad);border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:700;letter-spacing:.05em;text-transform:uppercase;font-size:15px;line-height:1.2;background:color-mix(in srgb,var(--btn) 86%,transparent);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.soon-btn:hover,.soon-btn:focus-visible{border-color:var(--acc)}
+.soon-btn.primary{background:linear-gradient(90deg,var(--acc2),var(--acc));color:#06110b;border-color:var(--acc)}
+:root[data-look=light] .soon-btn.primary{color:#fff;background:var(--acc)}
+.soon-foot{position:relative;margin-top:28px;font-size:12px;color:var(--mute)}
+@keyframes slide{0%{left:-40%}100%{left:100%}}@keyframes float{50%{transform:translateY(-8px)}}@keyframes pulse{50%{opacity:.7}}
+@keyframes run{to{background-position:0 64px,0 0}}@keyframes twinkle{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.soon-glow,.soon-logo,.soon-bar span,.soon-floor,.soon-sky::before{animation:none}}

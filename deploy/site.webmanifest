@@ -1,0 +1,20 @@
+{
+  "name": "Parano1d World",
+  "short_name": "Parano1d",
+  "description": "Wallet, explorer, markets and mining for the Parano1d (NOID) blockchain.",
+  "start_url": "/#Home",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#020706",
+  "theme_color": "#020706",
+  "icons": [
+    { "src": "/brand/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/brand/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/brand/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Mining", "short_name": "Mining", "url": "/#Mining", "icons": [{ "src": "/brand/mining-icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Explorer", "url": "/#Explorer" },
+    { "name": "Wallet", "url": "/#Wallet" }
+  ]
+}

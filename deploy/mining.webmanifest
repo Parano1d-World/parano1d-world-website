@@ -1,0 +1,15 @@
+{
+  "name": "Parano1d World Mining",
+  "short_name": "P1W Mining",
+  "description": "Start, stop and tune your Parano1d mining rig from your phone.",
+  "start_url": "/#Mining",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#050a07",
+  "theme_color": "#050a07",
+  "icons": [
+    { "src": "/brand/mining-icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/brand/mining-icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/brand/mining-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

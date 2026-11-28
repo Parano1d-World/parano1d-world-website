@@ -1,0 +1,11 @@
+# SHA-256 of every download on https://parano1dworld.com/downloads/ (version 2.5.3).
+# Compare with: certutil -hashfile <file> SHA256 (Windows) or shasum -a 256 <file> (Mac/Linux).
+
+e54b5fcb5eb61010c6b3a4e025f1a095a991724075db62f8ea47bd4afcd4ee48  downloads/parano1d-world-rig-kit.zip
+f3f6e1d3db1a1404dc94cf688f2fd1f9658c47ee70d64a42f347d2152fecbd5a  downloads/parano1d-world-extension.zip
+e5130f78db12352582bb324c7ca3a3c250db8d352476e001eb4ff4bce56e0864  downloads/desktop/Parano1d-World-Wallet-Windows.zip
+fb92cc61dc9417a845e8d0784080338bff43cdeffd17202e773904dc8b6e8263  downloads/desktop/Parano1d-World-Wallet-Linux.deb
+6475f7fcaa5e5571f39bb7cc469d1dc63eaaed922915a263e78eff24b0398fc1  downloads/desktop/install.sh
+30dcd824c55f444dcb70794f5c5b5a4294fda277b2de87dace92153d7e8e1ee6  downloads/desktop/app.asar
+660a9c525917239513ae4075099c3707af89841c388f85e6c9beb75c713373c1  downloads/desktop/icon.png
+840a7a1a1d1bacb5b37c3e8891e85a9654aa490805a3e7d78f6b230f38ff6253  downloads/desktop/icon.icns
