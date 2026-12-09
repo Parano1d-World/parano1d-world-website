@@ -1,5 +1,5 @@
-import { modal, closeModal } from './ui.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { el, esc } from './dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { modal, closeModal } from './ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { el, esc } from './dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
 export const NOIDIUM_URL = 'https://noidium.com';
 export const PARTNERS = Object.freeze({
   noidium: { name: 'Noidium', host: 'noidium.com', url: NOIDIUM_URL, what: 'Noidium is an independent exchange. It isn\'t run by or affiliated with Parano1d World Wallet, holds none of your funds and never sees your keys. To trade there with this wallet, connect the Parano1d World browser extension: it shows you each trade and asks for your PIN.' },

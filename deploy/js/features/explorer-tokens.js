@@ -1,6 +1,8 @@
-import { esc } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { seriesChart } from '../core/chart.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { esc } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { seriesChart } from '../core/chart.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { listing, listingFact } from '../core/asset-listing.js?v=20261122b-v252-cacc9602f-0338806c3f';
+const S_LISTED = { v: null }; listing().then(L => { S_LISTED.v = L; }, () => {});
 
 const n6 = v => (v == null || !Number.isFinite(v) ? '—' : Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 }));
 export const price = v => (v == null || !Number.isFinite(v) ? '—' : v >= 1 ? v.toLocaleString(undefined, { maximumFractionDigits: 4 }) : v.toLocaleString(undefined, { maximumSignificantDigits: 5 }));
@@ -86,7 +88,7 @@ export function tokenPage(d, interval) {
    <section class="xp-panel"><div class="xp-panel-head"><h2>Token</h2></div>
     <dl class="xp-kv"><dt>Asset ID</dt><dd class="mono xp-break">${esc(m.assetId)}</dd><dt>Issuer key</dt><dd class="mono">${st.issuer ? `${esc(st.issuer.slice(0, 12))}…${esc(st.issuer.slice(-6))}` : '—'}</dd>
      <dt>Created</dt><dd>${m.firstSeen?.height ? 'Seen at block #' + Number(m.firstSeen.height).toLocaleString() : '—'}</dd><dt>Price points</dt><dd>${(m.points ?? 0).toLocaleString()}</dd></dl>
-    <p class="muted">The name and icon are the token's official metadata; anyone can launch a token with any name, so always check the asset ID.</p></section>
+    ${(f => f ? `<p class="mk-fact">${esc(f)}</p>` : '')(listingFact(S_LISTED.v, m.assetId, st.issuer))}<p class="muted">The name and icon are the token's official metadata; anyone can launch a token with any name, so always check the asset ID.</p></section>
   </div>`;
 }
 

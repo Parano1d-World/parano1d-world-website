@@ -1,3 +1,4 @@
+import './helpers/sandbox-env.mjs';
 import test from 'node:test'; import assert from 'node:assert/strict';
 const v = await import('../deploy/js/core/validation.js');
 const { CAPABILITIES, FUNDED_OR_REMOTE, cap } = await import('../deploy/js/core/capabilities.js');

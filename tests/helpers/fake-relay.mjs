@@ -31,8 +31,16 @@ export async function createFakeRelay({ now = Date.now() } = {}) {
   const nowSec = Math.floor(now / 1000);
   const payload = { version: 1, scope: 'com.koajent.parano1d.mainnet.public-room.v1', sequence: 3, issuedAt: nowSec - 60, validUntil: nowSec + 6 * 86400,
     decisions: [{ id: '8c3f1e9a-2b7d-4c51-9e0a-6f2d4b8a1c3e', kind: 'identity', target: banned.publicKeyHex, reason: 'scam', expiresAt: nowSec + 20 * 86400 }] };
-  const bytes = new TextEncoder().encode(JSON.stringify(payload));
-  const listText = JSON.stringify({ payload: b64(bytes), signature: b64(new Uint8Array(await crypto.subtle.sign({ name: 'Ed25519' }, mod.privateKey, bytes))) });
+  const signList = async p => { const bytes = new TextEncoder().encode(JSON.stringify(p)); return JSON.stringify({ payload: b64(bytes), signature: b64(new Uint8Array(await crypto.subtle.sign({ name: 'Ed25519' }, mod.privateKey, bytes))) }); };
+  let listText = await signList(payload);
+  // The moderation Worker's republish(), for the sandbox's /api/chat/forget: stored decisions use `until` (0 = no expiry).
+  let stored = payload.decisions.map(d => ({ ...d, until: d.expiresAt }));
+  const republish = async (_env, _actor, _action, change) => {
+    const t = Math.floor(Date.now() / 1000); stored = change(stored.filter(d => d.until === 0 || d.until > t + 60));
+    payload.sequence += 1; payload.issuedAt = t; payload.validUntil = t + 7 * 86400;
+    payload.decisions = stored.map(d => ({ id: d.id, kind: d.kind, target: d.target, reason: d.reason, expiresAt: d.until === 0 ? t + 30 * 86400 : Math.min(d.until, t + 30 * 86400) }));
+    listText = await signList(payload);
+  };
   const config = { enabled: true, feedURL: '/moderation/public-chat.json', publicKeyBase64: b64(modKey) };
 
   const json = o => new Response(JSON.stringify(o), { headers: { 'content-type': 'application/json' } });
@@ -43,7 +51,7 @@ export async function createFakeRelay({ now = Date.now() } = {}) {
   const carol = await P.chatIdentity(new Uint8Array(32).fill(11)), carolCard = P.myContact(carol, 'Parano1d Support', 'o1' + 'c'.repeat(40));
   const deliver = (id, envelope) => { const l = inbox.get(id) || []; l.push({ cursor: ++seq, envelope }); inbox.set(id, l); };
   return {
-    tip, entries, listText, config, ids: { ana: ana.publicKeyHex, kai: kai.publicKeyHex, banned: banned.publicKeyHex, spam: spam.publicKeyHex, bad: bad.publicKeyHex }, modKeyHex: toHex(modKey),
+    tip, entries, get listText() { return listText; }, republish, config, ids: { ana: ana.publicKeyHex, kai: kai.publicKeyHex, banned: banned.publicKeyHex, spam: spam.publicKeyHex, bad: bad.publicKeyHex }, modKeyHex: toHex(modKey),
     bobInvite, bobId: bob.id,
     async fetch(url, init = {}) {
       const u = new URL(url);

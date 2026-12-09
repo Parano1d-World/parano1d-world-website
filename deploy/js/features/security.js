@@ -1,5 +1,5 @@
-import { heading, panel } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { capabilityTable } from './settings.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { heading, panel } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { capabilityTable } from './settings.js?v=20261122b-v252-cacc9602f-0338806c3f';
 const CARDS = [
   ['◈', 'No secret key collection', 'Never enter a master key, recovery material or wallet password here. Inputs that look like secrets are cleared, not saved.'],
   ['◉', 'Public data only', 'Your tracked address, contacts and layout choices stay in this browser. Address lookups go to our own node after you allow them; a public explorer is used only as a backup when our node is unreachable, and never in Paranoid mode.'],

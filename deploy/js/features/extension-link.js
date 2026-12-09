@@ -1,10 +1,10 @@
-import { getTheme, isParanoid } from '../core/theme.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import * as V from '../core/vault.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { listAccounts, shortAddr } from '../core/accounts.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { logoCard } from './game-connect.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { unlockForm, bindUnlock, confirmWithPin } from './vault-ui.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { getTheme, isParanoid } from '../core/theme.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { listAccounts, shortAddr } from '../core/accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { logoCard } from './game-connect.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { unlockForm, bindUnlock, confirmWithPin } from './vault-ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 export function publicAccounts(ws) {
   const out = ws.map(w => ({ nickname: w.nickname, role: w.role, keyId: w.keyId, address: w.addresses[0].address, source: 'wallet' }));

@@ -1,6 +1,6 @@
-import { esc } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { fillAssetMedia } from '../core/assetmeta.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { artworkOn, setArtwork, bySerial } from '../core/holdings.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { esc } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { fillAssetMedia } from '../core/assetmeta.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { artworkOn, setArtwork, bySerial } from '../core/holdings.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 export const fmtUnits = m => { if (m == null || !/^\d{1,30}$/.test(String(m))) return '—'; const v = BigInt(m), w = (v / 1000000n).toLocaleString('en-US'), f = (v % 1000000n).toString().padStart(6, '0').replace(/0+$/, ''); return f ? `${w}.${f}` : w; };
 export const fmtFloor = m => (m == null || !/^\d{1,30}$/.test(String(m)) ? null : fmtUnits(m) + ' NOID');
@@ -9,8 +9,8 @@ export const shortId = h => (h ? `${h.slice(0, 8)}…${h.slice(-4)}` : '—');
 const hue = h => (/^[0-9a-f]{6}/.test(h || '') ? parseInt(h.slice(0, 6), 16) % 360 : 140);
 const isHash = h => /^[a-f0-9]{64}$/.test(h || '');
 
-export function art(hash, label, { big = false } = {}) {
-  const on = artworkOn(), has = isHash(hash), note = !on ? 'Artwork off' : !has ? 'No artwork published' : '';
+export function art(hash, label, { big = false, catalogue = false } = {}) {
+  const on = catalogue || artworkOn(), has = isHash(hash), note = !on ? 'Artwork off' : !has ? 'No artwork published' : '';
   return `<div class="nft-art${big ? ' big' : ''}"${on && has ? ` data-meta="${esc(hash)}"` : ''} style-hue="${hue(hash || '')}"><span class="nft-glyph" aria-hidden="true">${esc(label)}</span>${note ? `<span class="nft-artoff">${note}</span>` : ''}</div>`;
 }
 export const nameSpan = (hash, fallback, cls = '') => `<span class="${cls}"${isHash(hash) ? ` data-name="${esc(hash)}"` : ''}>${esc(fallback)}</span>`;

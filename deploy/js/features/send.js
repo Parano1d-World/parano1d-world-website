@@ -1,25 +1,35 @@
-import { copyText } from '../core/clipboard.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { peerAvatarHTML } from '../core/avatar.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { heading, panel, esc, el, ext, split, sideCard, checkList } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { KEYS, load } from '../core/store.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { isPublicAddress as okAddr } from '../core/validation.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { modal, closeModal, gatedButton, unavailable } from '../core/ui.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import * as V from '../core/vault.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { reviewPayment, lookalikeGate, reviewDigest, approvalOk } from './payment-review.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { planNoid, maxNoid, authorizeAndSubmit, reconcile, pendingHtml, bindPending } from './wallet-send.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { highlight } from '../core/address-safety.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { qrSvg } from './receive.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { IS_DESKTOP_APP } from '../core/flags.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { listAccounts } from '../core/accounts.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { readContacts } from './contacts.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { svgIcon } from '../core/icons.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { isPublicAddress, normalizeAddress, parseNoidAmount, formatMicro, looksLikeSecret } from '../core/validation.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import * as Sealed from '../core/sealed.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { copyText } from '../core/clipboard.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { peerAvatarHTML } from '../core/avatar.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { heading, panel, esc, el, ext, split, sideCard, checkList } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { KEYS, load } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { isPublicAddress as okAddr } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { modal, closeModal, gatedButton, unavailable } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { reviewPayment, lookalikeGate, reviewDigest, approvalOk } from './payment-review.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { planNoid, maxNoid, planCombine, authorizeAndSubmit, reconcile, pendingHtml, bindPending } from './wallet-send.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { highlight } from '../core/address-safety.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { qrSvg } from './receive.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { IS_DESKTOP_APP } from '../core/flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { listAccounts } from '../core/accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as Dup from '../core/duplicate-send.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { readContacts } from './contacts.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { svgIcon } from '../core/icons.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { isPublicAddress, normalizeAddress, parseNoidAmount, formatMicro, looksLikeSecret } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const PAID = 'p1w_paid_v1';
-const paidBefore = a => { try { return (JSON.parse(localStorage.getItem(PAID) || '[]') || []).includes(a); } catch { return false; } };
-const rememberPaid = a => { try { let l = JSON.parse(localStorage.getItem(PAID) || '[]'); if (Array.isArray(l)) { l = [a, ...l.filter(x => x !== a)]; localStorage.setItem(PAID, JSON.stringify(l.slice(0, 500))); } } catch {} };
+const paidBefore = a => { try { return (JSON.parse(Sealed.get(PAID) || '[]') || []).includes(a); } catch { return false; } };
+const rememberPaid = a => { try { let l = JSON.parse(Sealed.get(PAID) || '[]'); if (Array.isArray(l)) { l = [a, ...l.filter(x => x !== a)]; Sealed.set(PAID, JSON.stringify(l.slice(0, 500))); } } catch {} };
+function againCheck(to, amount) {
+  return new Promise(resolve => {
+    let done = false; const finish = v => { if (!done) { done = true; closeModal(); resolve(v); } };
+    modal(`<div class="eyebrow">CHECK</div><h2>Send this payment again?</h2><p class="muted">You sent <b>${esc(amount)} NOID</b> to this address a few minutes ago.</p><div class="address-display">${highlight(to)}</div>
+     <div class="gl-actions"><button class="btn subtle" id="dup-no">Don't send</button><button class="btn primary" id="dup-go">Send again</button></div>`, { label: 'Send this payment again?', onClose: () => finish(false) });
+    el('dup-no').onclick = () => finish(false); el('dup-go').onclick = () => finish(true);
+  });
+}
 function extraCheck({ to, amount, large, first, pct }) {
   if (!isPublicAddress(to || '') || !/^\d/.test(String(amount || ''))) return Promise.resolve(false);
   return new Promise(resolve => {
@@ -39,7 +49,7 @@ const avatar = (name, address, chat) => chat ? `<span class="sp-av av-host" aria
 function peopleStrip() {
   const contacts = readContacts().sort((a, b) => (b.favorite === true) - (a.favorite === true) || a.name.localeCompare(b.name));
   const nameOf = a => contacts.find(c => c.address === a)?.name || null;
-  let recent = []; try { recent = (JSON.parse(localStorage.getItem(PAID) || '[]') || []).filter(x => okAddr(x)).slice(0, 10); } catch {}
+  let recent = []; try { recent = (JSON.parse(Sealed.get(PAID) || '[]') || []).filter(x => okAddr(x)).slice(0, 10); } catch {}
   const btn = (address, name, chat) => `<li><button type="button" class="sp-person" data-pick="${esc(address)}" aria-label="Send to ${esc(name || 'address')}, ${esc(address)}">${avatar(name || address.slice(2, 4), address, chat)}<span class="sp-name">${esc(name || address.slice(0, 6) + '…' + address.slice(-4))}</span></button></li>`;
   const recentHtml = recent.length ? `<div class="sp-head"><b>Recent recipients</b></div><ul class="sp-strip">${recent.map(a => btn(a, nameOf(a), contacts.find(c => c.address === a)?.chatId)).join('')}</ul>` : '';
   return `<div class="sp-people">${recentHtml}<div class="sp-head"><b>Contacts</b><a class="mini" href="#Contacts">All contacts</a></div>
@@ -90,6 +100,7 @@ export default {
   <label class="input-label" for="send-note">LOCAL NOTE (OPTIONAL)</label><input id="send-note" type="text" maxlength="140" placeholder="For your own reference"/>
   <p class="error" id="send-error" role="alert"></p><button class="btn primary" type="submit">Review payment</button></form>
   <div id="send-pending"></div>
+  <div class="send-combine"><button class="mini" type="button" id="send-combine">Combine coins…</button><small class="muted">Many small payments in one wallet make later payments cost more. Combine them into one coin in the same wallet, for one network fee.</small><p class="error" id="send-combine-error" role="alert"></p></div>
   <p class="muted">Available balance is live and refreshes every 15 seconds. Max leaves room for the network fee; the exact fee is shown before you approve. Watch-only addresses get an unsigned draft to finish in their own wallet.</p>${ext('https://web.parano1d.org/', 'Open the official web wallet')}`, 'feature-panel'), sendSide(), 'Send help')}`,
   async attach(ctx) {
     document.querySelectorAll('[style-hue]').forEach(n => n.style.setProperty('--h', n.getAttribute('style-hue')));
@@ -135,6 +146,25 @@ export default {
     }
     async function drawPending() { const box = el('send-pending'); if (!box) return; const l = await reconcile().catch(() => []); if (!el('send-pending')) return; setHTML(box, pendingHtml(l)); bindPending(box, drawPending); }
     drawPending(); const pt = setInterval(() => { if (!el('send-pending') || ctx.current() !== 'Send') return clearInterval(pt); if (document.visibilityState === 'visible') drawPending(); }, 20000);
+    if (el('send-combine')) el('send-combine').onclick = async () => {
+      const err = el('send-combine-error'), btn = el('send-combine'); err.textContent = '';
+      const owner = normalizeAddress(el('send-from')?.value || ''), w = (await V.wallets()).find(x => x.addresses?.[0]?.address === owner);
+      if (!w) { err.textContent = 'Choose one of the wallets on this device in From.'; return; }
+      if (!V.state().unlocked) return unavailable(err, 'Your wallet is locked.', 'Unlock wallet', () => ctx.navigate('Wallet'));
+      btn.disabled = true; const was = btn.textContent; btn.textContent = 'Preparing…';
+      let plan; try { plan = await planCombine(owner); } catch (x) { err.textContent = x.message; btn.disabled = false; btn.textContent = was; return; }
+      btn.disabled = false; btn.textContent = was;
+      const amount = formatMicro(plan.units), rFee = formatMicro(plan.fee) + ' NOID', rTotal = formatMicro(plan.total) + ' NOID';
+      const ok = await reviewPayment({ title: 'Combine coins', to: owner, amount, fee: rFee, total: rTotal, action: 'Combine', extra: [
+        ['Nothing leaves your wallet', `${plan.coins} coins become one coin of ${amount.replace(/\.?0+$/, '')} NOID in this same wallet. Only the network fee is paid.`],
+        ['Wallet', `${w.nickname} · ${owner.slice(0, 6)}…${owner.slice(-4)}`], ...(plan.of > plan.coins ? [['Coins', `The ${plan.coins} smallest of ${plan.of}. Run it again to combine more.`]] : [])] });
+      if (!approvalOk(ok, { to: owner, amount, digest: await reviewDigest({ to: owner, amount, fee: rFee, total: rTotal }) })) return;
+      await authorizeAndSubmit({ walletId: w.id, owner, to: owner, units: plan.units, plan, kind: 'combine', label: 'Combined coins', noidOut: 0, home: true });
+      refresh(); drawPending();
+    };
+    { const q = new URLSearchParams(ctx.query || ''); if (q.get('combine') === '1' && el('send-combine')) { const f = q.get('from') || '', sel = el('send-from');
+      if (sel && [...sel.options].some(o => o.value === f)) { sel.value = f; sel.dispatchEvent(new Event('change')); }
+      el('send-combine').scrollIntoView({ block: 'center' }); if (V.state().unlocked) el('send-combine').click(); else el('send-combine-error').textContent = 'Unlock your wallet, then press Combine coins.'; } }
     if (el('send-paste')) el('send-paste').onclick = async () => {
       const msg = el('send-paste-msg'); msg.textContent = '';
       try { const t = (await navigator.clipboard.readText()).trim();
@@ -165,12 +195,18 @@ export default {
         const owner = normalizeAddress(fromSel || ''), w = (await V.wallets()).find(x => x.addresses?.[0]?.address === owner);
         if (w) {
           const btn = e.target.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Preparing…';
-          let plan; try { plan = await planNoid(owner, to, BigInt(units)); } catch (x) { if (x.nodeDown) payElsewhere({ to, units: BigInt(units), retry: () => e.target.requestSubmit() }); else err.textContent = x.message; return; } finally { btn.disabled = false; btn.textContent = 'Review payment'; }
+          let plan; try { plan = await planNoid(owner, to, BigInt(units), { allowMax: true }); } catch (x) { if (x.nodeDown) payElsewhere({ to, units: BigInt(units), retry: () => e.target.requestSubmit() }); else err.textContent = x.message; return; } finally { btn.disabled = false; btn.textContent = 'Review payment'; }
           const rFee = formatMicro(plan.fee) + ' NOID', rTotal = formatMicro(plan.total) + ' NOID';
-          const ok = await reviewPayment({ title: 'Send NOID', to, amount, fee: rFee, total: rTotal, extra: [['From', `${w.nickname} · ${owner.slice(0, 6)}…${owner.slice(-4)}`], ...whoRow, ...(note ? [['Note', note]] : [])], action: 'Sign & send' });
-          if (!approvalOk(ok, { to, amount, digest: await reviewDigest({ to, amount, fee: rFee, total: rTotal }) })) return;
+          const sendUnits = plan.units ?? BigInt(units), sendAmount = formatMicro(sendUnits);
+          const isMax = Boolean(plan.maxAdjusted) || (exactMax && BigInt(exactMax.units) === sendUnits);
+          if (Dup.shouldAsk(to, sendUnits.toString(), { max: isMax }) && !(await againCheck(to, sendAmount))) return;
+          const maxRow = plan.maxAdjusted ? [['Sending Max', `You entered ${formatMicro(plan.maxAdjusted.asked).replace(/\.?0+$/, '')} NOID; with the fee that is more than this wallet can spend, so this sends everything spendable minus the fee. Nothing is signed until you approve.`]] : [];
+          const ok = await reviewPayment({ title: 'Send NOID', to, amount: sendAmount, fee: rFee, total: rTotal, extra: [['From', `${w.nickname} · ${owner.slice(0, 6)}…${owner.slice(-4)}`], ...maxRow, ...whoRow, ...(note ? [['Note', note]] : [])], action: 'Sign & send' });
+          if (!approvalOk(ok, { to, amount: sendAmount, digest: await reviewDigest({ to, amount: sendAmount, fee: rFee, total: rTotal }) })) return;
           rememberPaid(to);
-          const r = await authorizeAndSubmit({ walletId: w.id, owner, to, units: BigInt(units), plan, note });
+          const giftFund = new URLSearchParams(ctx.query || '').get('gift') === '1';
+          const r = await authorizeAndSubmit({ walletId: w.id, owner, to, units: sendUnits, plan, note, home: !giftFund });
+          if (r && r.signed) Dup.record(to, sendUnits.toString());
           if (r.ok) { el('send-amount').value = ''; el('send-note').value = ''; refresh(); }
           drawPending(); return;
         }

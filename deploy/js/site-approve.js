@@ -1,8 +1,10 @@
-import { applyTheme } from './core/theme.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { apiGet } from './core/api.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import * as V from './core/vault.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { originWarnings, cleanNativeRequest } from './core/connect-rules.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { planNative } from './features/wallet-send.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { applyTheme } from './core/theme.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { apiGet } from './core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as V from './core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { originWarnings, cleanNativeRequest } from './core/connect-rules.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { planNative } from './features/wallet-send.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { tradeBlockedHere, TRADE_OFF_TEXT } from './core/regions.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { checkTrade } from './core/trade-check.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 applyTheme();
 const host = window.p1wDesktopHost;
@@ -25,7 +27,7 @@ function siteCard(origin, what) {
 const kv = (k, v) => h('div', { class: 'cx-kv' }, h('span', { class: 'muted' }, k), h('b', {}, v));
 export function describe(q) {
   switch (q.action) {
-    case 'trade': return [q.buy ? 'Buy a token' : 'Sell a token', q.buy ? [['You pay', units(q.gross_input) + ' NOID'], ['You receive at least', units(q.minimum_output) + ' of token ' + shortId(q.asset_id)]] : [['You pay', units(q.gross_input) + ' of token ' + shortId(q.asset_id)], ['You receive at least', units(q.minimum_output) + ' NOID']], [['Price protection', q.slippage_bps === undefined ? '—' : q.slippage_bps / 100 + ' % slippage'], ['Valid until block', String(q.valid_until)]]];
+    case 'trade': return [q.buy ? 'Buy a token' : 'Sell a token', q.buy ? [['You pay', units(q.gross_input) + ' NOID'], ['You receive at least', units(q.minimum_output) + ' of token ' + shortId(q.asset_id)]] : [['You pay', units(q.gross_input) + ' of token ' + shortId(q.asset_id)], ['You receive at least', units(q.minimum_output) + ' NOID']], [['Price protection', (q.slippage_bps === undefined ? 1 : q.slippage_bps / 100) + '% · fills at or above the minimum, or not at all'], ['Expires', 'at block ' + Number(q.valid_until).toLocaleString('en-US') + ' (about 15 minutes)']]];
     case 'buy_nft': return ['Buy an NFT', [['NFT', shortId(q.collection_id) + ' #' + q.serial], ['You pay at most', units(q.maximum_ask_micronoid) + ' NOID']], []];
     case 'list_nft': return ['List an NFT for sale', [['NFT', shortId(q.collection_id) + ' #' + q.serial], ['Asking price', units(q.ask_micronoid) + ' NOID']], [['Listing ends at block', String(q.expiry_height)]]];
     case 'cancel_listing': return ['Cancel an NFT listing', [['NFT', shortId(q.collection_id) + ' #' + q.serial]], []];
@@ -52,7 +54,7 @@ function pickAccounts(origin) {
 function trade(origin, owner, q) {
   return new Promise(async resolve => {
     host.needUi(true);
-    const all = sites(), d = describe(q);
+    const all = sites();
     const no = h('button', { class: 'btn subtle', id: 'cx-no', type: 'button', onclick: () => resolve(null) }, 'Reject');
     if (all[origin]?.trades !== true) {
       show(siteCard(origin, 'asks you to approve a trade'), h('section', { class: 'panel' }, h('div', { class: 'card-label' }, 'TRADE APPROVALS ARE OFF FOR THIS SITE'),
@@ -60,14 +62,23 @@ function trade(origin, owner, q) {
         h('div', { class: 'cx-bar' }, no, h('button', { class: 'btn primary', id: 'cx-on', type: 'button', onclick: () => { const s = sites(); if (s[origin]) { s[origin].trades = true; saveSites(s); } resolve(trade(origin, owner, q)); } }, 'Turn on for this site')));
       return;
     }
+    let note = null;
+    if (q.action === 'trade') {
+      let c; try { const amt = (BigInt(q.gross_input) / 1000000n) + '.' + String(BigInt(q.gross_input) % 1000000n).padStart(6, '0');
+        const j = await apiGet(`/api/explorer/quote?id=${q.asset_id}&side=${q.buy ? 'buy' : 'sell'}&amount=${amt}&mode=in&slippageBps=${q.slippage_bps ?? 100}`); c = checkTrade(q, (j.data || j).quote); }
+      catch (e) { c = { ok: false, error: e.message + ' Nothing was signed.' }; }
+      if (!c.ok) { show(siteCard(origin, 'asked for a swap'), h('section', { class: 'panel rv-bad' }, h('p', { class: 'cx-warnline', id: 'cx-refused' }, c.error)), h('div', { class: 'cx-bar' }, h('button', { class: 'btn primary', id: 'cx-no', type: 'button', onclick: () => resolve(null) }, 'OK'))); return; }
+      q = c.request; if (c.updated) note = 'Price updated: the market moved since the site quoted. These are this wallet’s numbers now.';
+    }
     const ws = await V.wallets().catch(() => []), w = ws.find(x => x.addresses?.[0]?.address === owner);
     const status = h('p', { class: 'muted', id: 'cx-status', role: 'status' }, 'Preparing and checking the exact terms…');
     const ok = h('button', { class: 'btn primary', id: 'cx-ok', type: 'button', disabled: true }, 'Approve');
     const pwd = h('input', { type: 'password', id: 'cx-pass', autocomplete: 'current-password', placeholder: 'Wallet password' });
     const pin = h('input', { type: 'password', id: 'cx-pin', inputmode: 'numeric', autocomplete: 'off', maxlength: '6', placeholder: 'PIN' });
-    const fee = h('div', {});
-    show(siteCard(origin, 'asks you to approve a trade'), h('section', { class: 'panel' }, h('div', { class: 'card-label' }, d[0].toUpperCase()), ...d[1].map(([k, v]) => kv(k, v)), ...d[2].map(([k, v]) => kv(k, v)), kv('From', (w ? w.nickname + ' · ' : '') + short(owner)), fee, status),
-      w ? h('section', { class: 'panel' }, h('div', { class: 'card-label' }, 'CONFIRM WITH'), V.state().unlocked ? null : pwd, pin) : null,
+    const kpk = await V.keyPassphrase().catch(() => ({ on: false, every: false })), kp = h('input', { type: 'password', id: 'cx-kp', autocomplete: 'off', placeholder: 'Key passphrase' }); kp.hidden = !(kpk.on && (kpk.every || !V.state().unlocked));
+    const d = describe(q), fee = h('div', {});
+    show(siteCard(origin, 'asks you to approve a trade'), note ? h('p', { class: 'cx-warnline', id: 'cx-updated', role: 'status' }, note) : null, h('section', { class: 'panel' }, h('div', { class: 'card-label' }, d[0].toUpperCase()), ...d[1].map(([k, v]) => kv(k, v)), ...d[2].map(([k, v]) => kv(k, v)), kv('From', (w ? w.nickname + ' · ' : '') + short(owner)), fee, status),
+      w ? h('section', { class: 'panel' }, h('div', { class: 'card-label' }, 'CONFIRM WITH'), V.state().unlocked ? null : pwd, kp, pin) : null,
       h('div', { class: 'cx-bar' }, no, w ? ok : null), h('p', { class: 'muted center' }, 'Checked by this wallet, not by the site. Your key never leaves this computer.'));
     if (!w) { status.textContent = 'This wallet’s key is not in this app, so it cannot sign here.'; return; }
     let plan = null;
@@ -76,8 +87,9 @@ function trade(origin, owner, q) {
     ok.onclick = async () => {
       ok.disabled = true; no.disabled = true;
       try {
-        if (!V.state().unlocked) await V.unlock(pwd.value);
-        await V.confirmPin(pin.value);
+        const kv_ = kp.hidden ? null : kp.value; kp.value = '';
+        if (!V.state().unlocked) await V.unlock(pwd.value, kv_);
+        await V.confirmPin(pin.value, kv_);
         status.textContent = 'Signing on this computer… this takes about 10–20 seconds.';
         const auth = await V.authorizeOperation(w.id, plan.operation, plan.review.txid);
         status.textContent = 'Sending…';
@@ -109,6 +121,7 @@ export async function answer(origin, method, params) {
     }
     case 'nativeRequest': {
       if (!acc[0]) return fail(4100, 'Connect this site to the wallet first.');
+      if (tradeBlockedHere()) return fail(4900, TRADE_OFF_TEXT);
       const q = cleanNativeRequest(params?.request); if (!q) return fail(-32602, 'Invalid parameters.');
       const txid = await trade(origin, acc[0], q); return txid ? { result: { txid } } : fail(4001, 'You rejected the request.');
     }

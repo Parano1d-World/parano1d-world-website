@@ -1,12 +1,13 @@
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { isParanoid } from '../core/theme.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { localVerifyOn, verifyTxLocally } from '../core/local-verifier.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import * as Sealed from '../core/sealed.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { isParanoid } from '../core/theme.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { localVerifyOn, verifyTxLocally } from '../core/local-verifier.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const KEY = 'p1w_receipts_v1', FINAL = 18, HEX64 = /^[0-9a-f]{64}$/;
-const saved = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || '[]'); return Array.isArray(v) ? v.filter(x => HEX64.test(x?.txid || '')) : []; } catch { return []; } };
-const store = list => { try { localStorage.setItem(KEY, JSON.stringify(list.slice(0, 50))); } catch {  } };
+const saved = () => { try { const v = JSON.parse(Sealed.get(KEY) || '[]'); return Array.isArray(v) ? v.filter(x => HEX64.test(x?.txid || '')) : []; } catch { return []; } };
+const store = list => { try { Sealed.set(KEY, JSON.stringify(list.slice(0, 50))); } catch {  } };
 const RANK = { notfound: 0, mempool: 1, included: 2, final: 3 };
 const kept = new Map();
 const remember = r => { const prev = kept.get(r.txid) || saved().find(x => x.txid === r.txid); const next = prev && (RANK[prev.state] ?? 0) > (RANK[r.state] ?? 0) ? { ...prev, rechecked: r.checkedAt || Date.now() } : r; kept.set(r.txid, next); store([next, ...saved().filter(x => x.txid !== r.txid)]); return next; };

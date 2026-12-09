@@ -1,11 +1,11 @@
-import { DASHBOARD, NODE_P2P_PORT } from '../core/local-ports.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { copyText } from '../core/clipboard.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { isPublicAddress, normalizeAddress } from '../core/validation.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { KEYS, load } from '../core/store.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import * as V from '../core/vault.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { IS_DESKTOP_APP } from '../core/flags.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { DASHBOARD, NODE_P2P_PORT } from '../core/local-ports.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { copyText } from '../core/clipboard.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { isPublicAddress, normalizeAddress } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { KEYS, load } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { IS_DESKTOP_APP } from '../core/flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 export const CORE_VERSION = '2.1.0';
 export const CORE_RELEASE = `https://github.com/proof-native/parano1d/releases/download/v${CORE_VERSION}`;
@@ -164,7 +164,7 @@ async function draw() {
   box.querySelectorAll('.ms-opt').forEach(b => b.onclick = () => { choice = b.dataset.kind; draw(); });
   if (el('ms-arch')) el('ms-arch').onchange = e => { archOverride = e.target.value; if (archOverride === 'arm' && (platformOverride || device.platform) === 'linux') choice = 'cpu'; draw(); };
   if (el('ms-wallet')) el('ms-wallet').onchange = e => { chosenAddr = e.target.value; draw(); };
-  el('ms-platform').onchange = e => { platformOverride = e.target.value || null; if (platformOverride === 'mac') choice = 'cpu'; draw(); };
+  if (el('ms-platform')) el('ms-platform').onchange = e => { platformOverride = e.target.value || null; if (platformOverride === 'mac') choice = 'cpu'; draw(); };
   box.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => { try { await copyText(b.dataset.copy); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy'; }, 1500); } catch { b.textContent = 'Select and copy'; } });
   kitHash();
   const ks = el('ms-kit-save'); if (ks) ks.onclick = async () => {
@@ -177,7 +177,7 @@ async function draw() {
 }
 async function kitHash() {
   const n = el('ms-kit-hash'); if (!n) return;
-  try { const m = await (await fetch('/downloads/manifest.json', { cache: 'no-store', credentials: 'omit' })).json(); const k = m.files?.['parano1d-world-rig-kit.zip']; if (k && /^[a-f0-9]{64}$/.test(k.sha256)) n.textContent = `${(k.bytes / 1024 | 0).toLocaleString()} KB · SHA-256 ${k.sha256.slice(0, 16)}…`; } catch {}
+  try { const m = await (await fetch('/downloads/manifest.json', { redirect: 'error', cache: 'no-store', credentials: 'omit' })).json(); const k = m.files?.['parano1d-world-rig-kit.zip']; if (k && /^[a-f0-9]{64}$/.test(k.sha256)) n.textContent = `${(k.bytes / 1024 | 0).toLocaleString()} KB · SHA-256 ${k.sha256.slice(0, 16)}…`; } catch {}
 }
 export async function attachWizard() {
   try { device = device || await detectDevice(); } catch { device = { platform: 'unknown', arch: 'x86', threads: 4, gpu: parseGpu('') }; }

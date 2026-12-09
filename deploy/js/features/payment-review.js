@@ -1,8 +1,8 @@
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import * as S from '../core/address-safety.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { confirmWithPin } from './vault-ui.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { reviewDigest, approvalOk } from '../core/payment-approval.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as S from '../core/address-safety.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { confirmWithPin } from './vault-ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { reviewDigest, approvalOk } from '../core/payment-approval.js?v=20261122b-v252-cacc9602f-0338806c3f';
 export { reviewDigest, approvalOk };
 
 export async function lookalikeGate(to) {

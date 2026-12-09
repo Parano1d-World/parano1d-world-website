@@ -39,3 +39,8 @@ test('no inline styles or <style> blocks (CSP has no unsafe-inline); only setHTM
   }
   assert.doesNotMatch(await readFile(new URL('_headers', base), 'utf8'), /unsafe-inline|'unsafe-eval'/);
 });
+test('security.txt (RFC 9116) is served, with a contact, a policy and an expiry in the future', async () => {
+  const { SECURITY_TXT } = await import('../deploy/_worker.js');
+  assert.match(SECURITY_TXT, /^Contact: mailto:/m); assert.match(SECURITY_TXT, /^Policy: https:\/\//m);
+  const exp = Date.parse(SECURITY_TXT.match(/^Expires: (.+)$/m)[1]); assert.ok(exp > Date.now() + 30 * 86400000, 'Expires is at least a month away; renew it');
+});

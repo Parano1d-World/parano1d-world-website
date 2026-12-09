@@ -1,11 +1,16 @@
 # SHA-256 of every download on https://parano1dworld.com/downloads/ (version 2.5.3).
+# Desktop Wallet build 5d133d5aafc936e8.
 # Compare with: certutil -hashfile <file> SHA256 (Windows) or shasum -a 256 <file> (Mac/Linux).
 
-e54b5fcb5eb61010c6b3a4e025f1a095a991724075db62f8ea47bd4afcd4ee48  downloads/parano1d-world-rig-kit.zip
-f3f6e1d3db1a1404dc94cf688f2fd1f9658c47ee70d64a42f347d2152fecbd5a  downloads/parano1d-world-extension.zip
-e5130f78db12352582bb324c7ca3a3c250db8d352476e001eb4ff4bce56e0864  downloads/desktop/Parano1d-World-Wallet-Windows.zip
-fb92cc61dc9417a845e8d0784080338bff43cdeffd17202e773904dc8b6e8263  downloads/desktop/Parano1d-World-Wallet-Linux.deb
-6475f7fcaa5e5571f39bb7cc469d1dc63eaaed922915a263e78eff24b0398fc1  downloads/desktop/install.sh
-30dcd824c55f444dcb70794f5c5b5a4294fda277b2de87dace92153d7e8e1ee6  downloads/desktop/app.asar
+d1176d4e38c53f5ff5c5017ba09e6f88b97a9f0e892028a1c5f5e67bed26797f  downloads/parano1d-world-rig-kit.zip
+0dd2a7e44cba651dce846b9d43a662aefb6f0369f131a159299f5db762a1bded  downloads/parano1d-world-extension.zip
+91f74ea5e5e05a8a51334dc849908fdee20b9a23cdc97731a9fa4302d90757b4  downloads/desktop/Parano1d-World-Wallet-Windows.zip
+4d8a562c19011e6405bd79601311d2b480b4c6e607fdb49adc0c93f80b8b6ace  downloads/desktop/Parano1d-World-Wallet-Linux.deb
+81746de61df92f5c473717f65d9d8292a650a35c64b180e0d37b4680ca9a663e  downloads/desktop/install.sh
+393155a2e46b077ac1631ff22c6205b34a3903bcb864deab718b6708a6a61e62  downloads/desktop/app.asar
 660a9c525917239513ae4075099c3707af89841c388f85e6c9beb75c713373c1  downloads/desktop/icon.png
 840a7a1a1d1bacb5b37c3e8891e85a9654aa490805a3e7d78f6b230f38ff6253  downloads/desktop/icon.icns
+432e96327e9fd3ece067202e9202a2d07ca010220d991e5c1baec1fd4368c8e2  downloads/desktop/verifier/linux-x64/paramo1d
+5b3ecefa3c99358c9e99c0db9cc87c716751a886c5860868ce07f6280be16595  downloads/desktop/verifier/mac-x64/paramo1d
+228d741051de0d3fb2e29d813f8b838399761065517610ee6a03df145153d767  downloads/desktop/verifier/mac-arm64/paramo1d
+b620092ee04d4a01fc9cbd1528b53faee96c59ff64434d40608e956cc7da06cd  downloads/desktop/verifier/win-x64/paramo1d.exe

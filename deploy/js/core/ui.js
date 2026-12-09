@@ -1,6 +1,6 @@
-import { setHTML } from './html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { el, esc } from './dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { cap } from './capabilities.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { setHTML } from './html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { el, esc } from './dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { cap } from './capabilities.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 let lastFocus = null, onCloseCb = null;
 const FOCUSABLE = 'a[href],button:not([disabled]),textarea,input:not([type=hidden]):not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])';

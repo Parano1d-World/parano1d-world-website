@@ -8,8 +8,16 @@ function node(tag, attrs = {}, ...kids) {
 
 export function keyDisplay(hex) {
   const g = String(hex || '').toLowerCase().match(/.{1,4}/g) || [];
-  return node('ol', { class: 'sx-keyview', 'aria-label': 'Master key, 16 groups of 4 characters' },
+  const view = node('ol', { class: 'sx-keyview', 'aria-label': 'Master key, 16 groups of 4 characters' },
     g.map((s, i) => node('li', {}, node('span', { class: 'sx-n', text: String(i + 1), 'aria-hidden': 'true' }), node('span', { class: 'sx-g', text: s }))));
+  view.addEventListener('copy', () => clearKeyCopyLater());
+  return view;
+}
+export const KEY_COPY_CLEAR_MS = 60_000; let copies = 0;
+if (typeof document !== 'undefined') document.addEventListener('copy', () => { copies++; }, true);
+export function clearKeyCopyLater({ later = setTimeout, focused = () => document.hasFocus(), write = t => navigator.clipboard.writeText(t), count = () => copies } = {}) {
+  const mine = count();
+  later(() => { if (count() !== mine || !focused()) return; try { Promise.resolve(write('')).catch(() => {}); } catch {} }, KEY_COPY_CLEAR_MS);
 }
 
 export function keyGrid({ firstId = 'sx-key-1', label = 'Parano1d master key', onChange = () => {} } = {}) {

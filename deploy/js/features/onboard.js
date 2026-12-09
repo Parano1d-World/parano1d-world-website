@@ -1,7 +1,7 @@
-import { esc } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { ASSET_V } from '../core/version.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { walletFlow } from './vault-ui.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { editAddress } from './shared.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { esc } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { ASSET_V } from '../core/version.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { walletFlow } from './vault-ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { editAddress } from './shared.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 export const WALLET_ROUTES = Object.freeze(['Wallet', 'Send', 'Receive', 'Assets', 'Activity']);
 export const hasVaultNow = () => { try { return !!localStorage.getItem('parano1d_world_vault_v1'); } catch { return false; } };

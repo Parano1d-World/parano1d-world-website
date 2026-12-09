@@ -1,5 +1,5 @@
-import { KEYS, load, save, loadRaw } from './store.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { isPublicAddress, normalizeAddress, looksLikeSecret } from './validation.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { KEYS, load, save, loadRaw } from './store.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { isPublicAddress, normalizeAddress, looksLikeSecret } from './validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 export const NICK_RE = /^[\p{L}\p{N} ._'-]{1,24}$/u;
 export const MAX_ACCOUNTS = 8;

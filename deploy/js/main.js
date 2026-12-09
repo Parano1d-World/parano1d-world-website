@@ -1,45 +1,55 @@
-import { setHTML } from './core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { el, esc } from './core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { playUrl } from './core/game-link.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { svgIcon } from './core/icons.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { ASSET_V as ASSET_V_HEAD } from './core/version.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { GAME_LIVE, IS_DESKTOP_APP } from './core/flags.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { checkNetwork } from './features/home.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { ROUTES, ICONS, WORLD_ICON, BOTTOM, NAV, NAV_LABEL, groupOf, resolveRoute, parseRoute, hrefFor } from './core/router.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { closeModal } from './core/ui.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { watchPrice, sourceLine } from './core/price.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { NOIDIUM_URL, PARTNERS } from './core/noidium.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { KEYS, load, save } from './core/store.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { readAddress, writeAddress, maskAddr } from './features/shared.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import home from './features/home.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import wallet from './features/wallet.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import receive from './features/receive.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { charge, checkout } from './features/charge.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { gift, claim, paper } from './features/gift.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { shop, order } from './features/shop.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { stores } from './features/stores.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { market } from './features/market.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import send from './features/send.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import assets from './features/assets.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import activity from './features/activity.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import contacts from './features/contacts.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import swap from './features/swap.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import nfts from './features/nfts.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import collections from './features/nft-collections.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import receipts from './features/receipts.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import chat from './features/chat.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import mining from './features/mining.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import settings from './features/settings.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import security from './features/security.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import explorer from './features/explorer.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import gameConnect from './features/game-connect.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import gamePay from './features/game-pay.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import extensionLink from './features/extension-link.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import ecosystem from './features/ecosystem.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import * as Vault from './core/vault.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { countOnce, watchDownloads } from './core/count.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { walletMode, onboardHtml, attachOnboard, viewBanner, hasVaultNow, startGameWallet } from './features/onboard.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { applyTheme, THEMES, THEME_LABELS, getTheme, setTheme, isParanoid, setParanoid } from './core/theme.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import * as Sealed from './core/sealed.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from './core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { startI18n } from './core/i18n.js?v=20261122b-v252-cacc9602f-0338806c3f';
+{ const r = document.documentElement; let go = false; try { const v = localStorage.getItem('p1w_lang_v1'); go = v ? v !== 'en' : /^(es|zh)/i.test(navigator.language || ''); } catch {}
+  if (go) { r.classList.add('i18n-loading'); const show = () => r.classList.remove('i18n-loading'); setTimeout(show, 1500); startI18n().then(show, show); } else startI18n(); }
+import { el, esc } from './core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { playUrl } from './core/game-link.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { svgIcon } from './core/icons.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { ASSET_V as ASSET_V_HEAD } from './core/version.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { GAME_LIVE, IS_DESKTOP_APP } from './core/flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { ensureLevel, livePricesOn } from './core/privacy-level.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setPriceGate } from './core/price.js?v=20261122b-v252-cacc9602f-0338806c3f';
+ensureLevel(); setPriceGate(livePricesOn);
+import { checkNetwork } from './features/home.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { ROUTES, ICONS, WORLD_ICON, BOTTOM, NAV, NAV_LABEL, groupOf, resolveRoute, parseRoute, hrefFor } from './core/router.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { navShown, navPrefs, saveNav, pins, togglePin } from './core/nav-prefs.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { closeModal, modal } from './core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { initTerminalCode } from './core/terminal-code.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { watchPrice, sourceLine } from './core/price.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { NOIDIUM_URL, PARTNERS } from './core/noidium.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { KEYS, load, save } from './core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { readAddress, writeAddress, maskAddr } from './features/shared.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import home from './features/home.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import wallet from './features/wallet.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import receive from './features/receive.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { charge, checkout } from './features/charge.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { gift, claim, paper } from './features/gift.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { shop, order } from './features/shop.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { stores } from './features/stores.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { market } from './features/market.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import send from './features/send.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import assets from './features/assets.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import activity from './features/activity.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import contacts from './features/contacts.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import swap from './features/swap.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import nfts from './features/nfts.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import collections from './features/nft-collections.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import receipts from './features/receipts.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import chat from './features/chat.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import mining from './features/mining.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import settings from './features/settings.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import security from './features/security.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import explorer from './features/explorer.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import gameConnect from './features/game-connect.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import gamePay from './features/game-pay.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import extensionLink from './features/extension-link.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import ecosystem from './features/ecosystem.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as Vault from './core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { countOnce, watchDownloads } from './core/count.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { walletMode, onboardHtml, attachOnboard, viewBanner, hasVaultNow, startGameWallet } from './features/onboard.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { applyTheme, THEMES, THEME_LABELS, getTheme, setTheme, isParanoid, setParanoid } from './core/theme.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { switchParanoid } from './core/paranoid-profile.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const PAGES = { Home: home, Wallet: wallet, Receive: receive, Charge: charge, Checkout: checkout, Gift: gift, Claim: claim, Paper: paper, Shop: shop, Order: order, Market: market, Stores: stores, Send: send, Assets: assets, Activity: activity, Contacts: contacts, Swap: swap, NFTs: nfts, Collections: collections, Receipts: receipts, Chat: chat, Mining: mining, Ecosystem: ecosystem, Settings: settings, Security: security, Explorer: explorer, GameConnect: gameConnect, GamePay: gamePay, ExtensionLink: extensionLink };
 let current = 'Home', prefill = null, params = [], query = '';
@@ -60,16 +70,46 @@ const ctx = {
   rerender: () => render({ keepScroll: true }),
 };
 
+let drawNav = () => {};
 function shell() {
-  const link = (n, sub) => `<a class="nav-item${sub ? ' nav-sub' : ''}" href="${hrefFor(n)}" data-route="${n}"><span class="nav-icon" aria-hidden="true" data-wi="${WORLD_ICON[n]}">${svgIcon(n)}</span><span>${(sub || n === 'Swap' || n === 'NFTs' || n === 'Collections') && NAV_LABEL[n] ? NAV_LABEL[n] : n}</span></a>`;
+  const labelOf = (n, sub) => (sub || n === 'Swap' || n === 'NFTs' || n === 'Collections' || n === 'Market') && NAV_LABEL[n] ? NAV_LABEL[n] : n;
+  const link = (n, sub, pinned) => { const on = pinned || pins().includes(n), lb = labelOf(n, sub || pinned);
+    return `<a class="nav-item${sub ? ' nav-sub' : ''}${on ? ' pinned' : ''}" href="${hrefFor(n)}" data-route="${n}"${!sub && !pinned ? ` data-nav-id="${n}"` : ''}><span class="nav-icon" aria-hidden="true" data-wi="${WORLD_ICON[n]}">${svgIcon(n)}</span><span>${lb}</span><button type="button" class="nav-pin" data-pin="${n}" aria-pressed="${on}" aria-label="${on ? 'Unpin' : 'Pin'} ${lb} ${on ? 'from' : 'to'} the top" title="${on ? 'Unpin' : 'Pin to the top'}">${on ? '★' : '☆'}</button></a>`; };
   const play = playUrl(); if (el('landing-play')) el('landing-play').setAttribute('href', play);
   const noOneLink = `<a class="nav-item nav-partner nav-brand" href="${PARTNERS.noone.url}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" data-partner="noone" aria-label="No One game, opens a new tab"><img class="brand-mark noone-mark" src="/brand/noone-logo.png" alt="" width="93" height="30"/><span class="nav-ext" aria-hidden="true">↗</span></a>`;
   const noidiumLink = `<a class="nav-item nav-partner nav-brand" href="${NOIDIUM_URL}" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" data-noidium data-partner="noidium" aria-label="Noidium, opens a new tab"><img class="brand-mark on-dark" src="/brand/noidium-logo.png" alt="" width="104" height="16"/><img class="brand-mark on-light" src="/brand/noidium-logo-light.png" alt="" width="104" height="16"/><span class="nav-ext" aria-hidden="true">↗</span></a>`;
-  setHTML(el('navigation'), `<a class="nav-item nav-play" href="${play}" rel="noopener"><span class="nav-icon" aria-hidden="true">▶</span><span class="nav-play-label">Play Parano1d World</span>${GAME_LIVE ? '' : '<span class="soon-badge">Soon</span>'}</a>` + NAV.map(g => g.route ? link(g.route) :
-    `<div class="nav-group" data-group="${g.group}"><button type="button" class="nav-item nav-head" aria-expanded="false" aria-controls="ng-${g.group}"><span class="nav-icon" aria-hidden="true" data-wi="${WORLD_ICON[g.group]}">${svgIcon(g.group)}</span><span>${g.group}</span><span class="nav-caret" aria-hidden="true">›</span></button>
-     <div class="nav-items" id="ng-${g.group}" hidden>${g.items.map(n => link(n, true)).join('')}</div></div>`).join('') + `<div class="nav-partners" role="group" aria-label="Ecosystem"><span class="nav-section-label">Ecosystem</span>${noidiumLink}${noOneLink}</div>`);
-  document.querySelectorAll('.nav-head').forEach(b => b.onclick = () => setGroup(b.parentElement.dataset.group, b.getAttribute('aria-expanded') !== 'true'));
+  drawNav = () => {
+  setHTML(el('navigation'), `<a class="nav-item nav-play" href="${play}" rel="noopener"><span class="nav-icon" aria-hidden="true">▶</span><span class="nav-play-label">Play Parano1d World</span>${GAME_LIVE ? '' : '<span class="soon-badge">Soon</span>'}</a>` + (pins().length ? `<div class="nav-pinned" role="group" aria-label="Pinned"><span class="nav-section-label">Pinned</span>${pins().filter(r => ROUTES.includes(r)).map(r => link(r, false, true)).join('')}</div>` : '') + navShown().map(g => g.route ? link(g.route) :
+      `<div class="nav-group" data-group="${g.group}" data-nav-id="${g.group}"><button type="button" class="nav-item nav-head" aria-expanded="false" aria-controls="ng-${g.group}"><span class="nav-icon" aria-hidden="true" data-wi="${WORLD_ICON[g.group]}">${svgIcon(g.group)}</span><span>${g.group}</span><span class="nav-caret" aria-hidden="true">›</span></button>
+       <div class="nav-items" id="ng-${g.group}" hidden>${g.items.map(n => link(n, true)).join('')}</div></div>`).join('') + `<div class="nav-partners" role="group" aria-label="Ecosystem"><span class="nav-section-label">Ecosystem</span>${noidiumLink}${noOneLink}</div>`);
+    document.querySelectorAll('.nav-head').forEach(b => b.onclick = () => setGroup(b.parentElement.dataset.group, b.getAttribute('aria-expanded') !== 'true'));
+    document.querySelectorAll('.nav-pin').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); togglePin(b.dataset.pin); });
+    wireNavDrag();
+  };
+  drawNav();
   setHTML(el('bottom-nav'), `<a href="${play}" class="bn-play" rel="noopener"><span aria-hidden="true">▶</span>Play${GAME_LIVE ? '' : '<span class="soon-dot" title="Coming soon"></span>'}</a>` + BOTTOM.map(n => `<a href="${hrefFor(n)}" data-route="${n}"><span aria-hidden="true" data-wi="${WORLD_ICON[n]}">${svgIcon(n)}</span>${n}</a>`).join('') + '<button type="button" id="bottom-more" aria-controls="sidebar" aria-expanded="false"><span aria-hidden="true" data-wi="more">☰</span>Menu</button>');
+}
+function wireNavDrag() {
+  const nav = el('navigation'); if (!nav) return; const tops = () => [...nav.children].filter(x => x.dataset.navId);
+  tops().forEach(item => item.addEventListener('pointerdown', ev => {
+    if (ev.button !== 0 || ev.target.closest('.nav-pin')) return;
+    const touch = ev.pointerType !== 'mouse', sx = ev.clientX, sy = ev.clientY, pid = ev.pointerId; let dragging = false, timer = 0;
+    const startDrag = () => { dragging = true; item.classList.add('nav-dragging'); nav.classList.add('nav-reordering'); try { navigator.vibrate?.(15); } catch {} };
+    const cleanup = () => { clearTimeout(timer); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end); nav.removeEventListener('touchmove', block); };
+    const block = t => { if (dragging) t.preventDefault(); };
+    const move = mv => { if (mv.pointerId !== pid) return;
+      if (!dragging) { if (Math.hypot(mv.clientX - sx, mv.clientY - sy) < 8) return; if (touch) { cleanup(); return; } startDrag(); }
+      mv.preventDefault(); const rows = tops().filter(x => x !== item); if (!rows.length) return;
+      const after = rows.find(x => { const b = x.getBoundingClientRect(); return mv.clientY < b.top + b.height / 2; });
+      if (after) { if (item.nextElementSibling !== after) nav.insertBefore(item, after); } else rows.at(-1).after(item); };
+    const end = up => { if (up.pointerId !== pid) return; cleanup(); if (!dragging) return;
+      item.classList.remove('nav-dragging'); nav.classList.remove('nav-reordering');
+      const stop = e => { e.preventDefault(); e.stopPropagation(); }; item.addEventListener('click', stop, { capture: true, once: true }); setTimeout(() => item.removeEventListener('click', stop, { capture: true }), 500);
+      const order = tops().map(x => x.dataset.navId), cur = navPrefs(); saveNav([...order.map(id => cur.find(e => e.id === id)).filter(Boolean), ...cur.filter(e => !order.includes(e.id))]); };
+    if (touch) timer = setTimeout(startDrag, 450);
+    nav.addEventListener('touchmove', block, { passive: false });
+    window.addEventListener('pointermove', move, { passive: false }); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
+  }));
 }
 const openGroups = new Set();
 function setGroup(name, open) {
@@ -89,7 +129,7 @@ function render({ keepScroll = false } = {}) {
   const focused = ['GameConnect', 'GamePay', 'ExtensionLink'].includes(current);
   document.body.classList.toggle('game-mode', focused);
   document.title = current === 'Home' ? 'Parano1d World' : `${page.title || current} | Parano1d World`;
-  el('crumb').textContent = focused ? page.title : (current === 'Swap' ? 'Markets' : current === 'NFTs' ? 'NFT gallery' : current === 'Collections' ? 'NFT collections' : current === 'Charge' ? 'Get paid' : current === 'Gift' ? 'Gift cards' : current === 'Market' ? 'NFT marketplace' : current === 'Paper' ? 'Paper wallet' : current);
+  el('crumb').textContent = focused ? page.title : (current === 'Swap' ? 'Markets' : current === 'NFTs' ? 'NFT Gallery' : current === 'Collections' ? 'NFT Collections' : current === 'Charge' ? 'Get Paid' : current === 'Gift' ? 'Gift Cards' : current === 'Market' ? 'NFT Marketplace' : current === 'Paper' ? 'Paper Wallet' : current);
   el('account-label').textContent = ctx.state.address ? (ctx.state.mask ? 'Address hidden' : maskAddr(ctx.state.address)) : 'Track an address';
   document.querySelectorAll('[data-route]').forEach(a => { const on = a.dataset.route === current; a.classList.toggle('selected', on); if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   const cg = groupOf(current); if (cg) setGroup(cg, true);
@@ -100,7 +140,7 @@ function render({ keepScroll = false } = {}) {
   if (wm === 'onboard') { setHTML(el('page'), onboardHtml(current, ctx)); attachOnboard(el('page'), ctx); }
   else { setHTML(el('page'), (wm === 'view' ? viewBanner() : '') + page.render(ctx)); page.attach(ctx); if (wm === 'view') attachOnboard(el('page'), ctx); }
   if (current === 'Wallet' && params[0] === 'game' && !IS_DESKTOP_APP) gameWalletShortcut(wm);
-  applyTheme(); updatePill();
+  applyTheme(); updatePill(); initTerminalCode();
   prefill = null;
   if (!keepScroll) { window.scrollTo({ top: 0 }); el('page').focus({ preventScroll: true }); }
 }
@@ -135,8 +175,12 @@ function desktopUpdates() {
   if (!IS_DESKTOP_APP) return;
   const check = async () => {
     try { const j = await (await fetch('/local/update', { cache: 'no-store' })).json(); if (!j.available || el('dk-update')) return;
-      const bar = document.createElement('div'); bar.id = 'dk-update'; bar.className = 'dk-update'; bar.setAttribute('role', 'status');
-      setHTML(bar, `<span><b>A new Desktop Wallet version is available.</b> Install it over this one; your wallets stay.</span><a class="btn primary aslink" href="https://parano1dworld.com/desktop-wallet" target="_blank" rel="noopener noreferrer">How to update</a><button type="button" class="btn subtle" id="dk-update-later">Later</button>`);
+      const bar = document.createElement('div'); bar.id = 'dk-update'; bar.className = 'dk-update' + (j.second?.state === 'differs' ? ' dk-update-bad' : ''); bar.setAttribute('role', 'status');
+      const sc = j.second?.state, bad = sc === 'differs';
+      const line = bad ? '<b>Don\'t install this update yet.</b> Its fingerprint on parano1dworld.com doesn\'t match the copy on GitHub. Wait until both copies agree.'
+        : sc === 'match' ? '<b>A new Desktop Wallet version is available.</b> Its fingerprint matches on parano1dworld.com and on GitHub. Install it over this one; your wallets stay.'
+        : '<b>A new Desktop Wallet version is available.</b> The GitHub copy of its fingerprint isn\'t published yet, so only the website\'s copy was checked. Install it over this one; your wallets stay.';
+      setHTML(bar, `<span>${line}</span>${bad ? '' : '<a class="btn primary aslink" href="https://parano1dworld.com/desktop-wallet" target="_blank" rel="noopener noreferrer">How to update</a>'}<button type="button" class="btn subtle" id="dk-update-later">Later</button>`);
       document.body.appendChild(bar); el('dk-update-later').onclick = () => bar.remove();
     } catch {}
   };
@@ -159,9 +203,16 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleMenu(f
 window.addEventListener('hashchange', onRoute);
 
 setInterval(() => { if (document.visibilityState === 'visible' && !document.querySelector('#modal-root [role=dialog]')) PAGES[current].poll?.(ctx); }, 60000);
+setInterval(() => { if (document.visibilityState !== 'visible') return; try { const j = JSON.parse(localStorage.getItem('p1w_pending_v1') || '[]'); if (!Array.isArray(j) || !j.some(p => p && !['confirmed', 'completed', 'failed'].includes(p.state))) return; } catch { return; }
+  import('./features/wallet-send.js?v=20261122b-v252-cacc9602f-0338806c3f').then(m => m.reconcile()).catch(() => {}); }, 30000);
 
+if (IS_DESKTOP_APP) { try { await (await import('./core/local-verifier.js?v=20261122b-v252-cacc9602f-0338806c3f')).verifierStatus(); } catch {} }
 shell();
-onRoute();
+if (IS_DESKTOP_APP) Vault.setDeviceSecretProvider(async ({ create }) => { const r = await fetch('/local/keystore/secret', { method: 'POST', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ create: create === true }) });
+  const j = await r.json().catch(() => null); if (!r.ok || !j?.ok || typeof j.secret !== 'string') return null; return Uint8Array.from(atob(j.secret), c => c.charCodeAt(0)); });
+if (IS_DESKTOP_APP) document.addEventListener('p1w-verifier-status', () => { try { render({ keepScroll: true }); } catch {} });
+window.addEventListener('p1w-nav-changed', () => { openGroups.clear(); drawNav(); render({ keepScroll: true }); });
+Sealed.init().finally(onRoute);
 watchDownloads();
 if (!IS_DESKTOP_APP) setTimeout(() => { Vault.wallets().then(ws => { if (ws.length) countOnce('wallet-user'); }).catch(() => {}); }, 3000);
 checkNetwork({}).catch?.(() => {});
@@ -182,7 +233,7 @@ checkNetwork({}).catch?.(() => {});
   }
 }
 
-const LOOK_LINES = { system: 'Follows your device\'s light or dark setting', dark: 'Always dark', light: 'Always light', cyber: 'Pixel headings and outlined panels', world: 'Lime on black, like the game' };
+const LOOK_LINES = { system: 'Follows your device\'s light or dark setting', dark: 'Always dark', light: 'Always light', terminal: 'Deep green, mono labels, flowing code', cyber: 'Pixel headings and outlined panels', world: 'Lime on black, like the game' };
 {
   const mount = (host, key, before) => {
     if (!host) return;
@@ -198,7 +249,7 @@ const LOOK_LINES = { system: 'Follows your device\'s light or dark setting', dar
     document.addEventListener('click', e => { if (!box.contains(e.target)) close(); });
     menu.querySelectorAll('[data-look]').forEach(b => b.onclick = () => { setTheme(b.dataset.look); render({ keepScroll: true }); });
     menu.querySelector('.appear-more').onclick = () => close();
-    box.querySelector('.para-switch').onclick = () => { const on = !isParanoid(); setParanoid(on); if (on && !ctx.state.mask) ctx.setMask(true); render({ keepScroll: true }); };
+    box.querySelector('.para-switch').onclick = () => { try { switchParanoid(!isParanoid()); } catch (e) { modal(`<h2>Parano1d mode</h2><p>${esc(e.message)}</p>`, { label: 'Parano1d mode' }); return; } ctx.state.mask = load(KEYS.mask, false) === true; render({ keepScroll: true }); };
   };
   mount(document.querySelector('.topbar .top-actions'), 'top', el('account'));
   mount(el('landing-top'), 'home');

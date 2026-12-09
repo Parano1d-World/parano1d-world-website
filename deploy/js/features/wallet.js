@@ -1,13 +1,13 @@
-import { copyText } from '../core/clipboard.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { heading, panel, ext, esc, el } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { editAddress, maskAddr } from './shared.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { listAccounts, addAccount, removeAccount, shortAddr, MAX_ACCOUNTS, renameAccount, moveAccount } from '../core/accounts.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import * as V from '../core/vault.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { walletFlow, addWalletChooser, restoreFileFlow, revealFlow, removeFlow, unlockForm, bindUnlock, pendingBackups, registerAccount } from './vault-ui.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { showReceive } from './receive.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { dashMarkup, attachDash } from './wallet-dash.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { copyText } from '../core/clipboard.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { heading, panel, ext, esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { editAddress, maskAddr } from './shared.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { listAccounts, addAccount, removeAccount, shortAddr, MAX_ACCOUNTS, renameAccount, moveAccount } from '../core/accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { walletFlow, addWalletChooser, restoreFileFlow, revealFlow, removeFlow, unlockForm, bindUnlock, pendingBackups, registerAccount } from './vault-ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { showReceive } from './receive.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { dashMarkup, attachDash } from './wallet-dash.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const ROLE = { main: 'Main', game: 'Game wallet', mining: 'Mining wallet', other: 'Wallet' };
 const GROUP = { main: 'Main', game: 'Gaming', mining: 'Mining', other: 'Other' };
@@ -81,7 +81,7 @@ ${location.protocol === 'p1w:' ? '' : `   <a class="onboard-card" href="/desktop
     attachDash(ctx, 'wd');
     el('connect-public-address').onclick = () => editAddress(ctx);
     if (el('vx-extension')) el('vx-extension').onclick = async () => {
-      let hash = ''; try { const m = await (await fetch('/downloads/manifest.json', { cache: 'no-store' })).json(); hash = m.files['parano1d-world-extension.zip']?.sha256 || ''; } catch {}
+      let hash = ''; try { const m = await (await fetch('/downloads/manifest.json', { redirect: 'error', cache: 'no-store' })).json(); hash = m.files['parano1d-world-extension.zip']?.sha256 || ''; } catch {}
       modal(`<div class="eyebrow brand-eyebrow"><img src="/parano1d-emblem.png" alt="" width="16" height="16"/>Parano1d World · Chrome extension</div><h2>Install the extension</h2>
         <ol class="gl-steps"><li><a class="btn primary aslink" href="/downloads/parano1d-world-extension.zip" download>Download extension (.zip)</a></li><li>Unzip it. In Chrome open <b class="mono">chrome://extensions</b> and turn on <b>Developer mode</b>.</li><li>Click <b>Load unpacked</b> and choose the unzipped folder. Pin <b>Parano1d World</b> from the puzzle menu.</li><li>Click <b>Link wallet</b> in the extension, then confirm here with your PIN.</li></ol>
         ${hash ? `<p class="help">SHA-256 <span class="mono">${esc(hash)}</span></p>` : ''}<p class="muted">The extension never holds keys. Payments are always confirmed here with your PIN.</p>
@@ -104,14 +104,14 @@ ${location.protocol === 'p1w:' ? '' : `   <a class="onboard-card" href="/desktop
       const html = await vaultSection(ctx);
       if (ctx.current() !== 'Wallet' || !el('vx-root') || !el('wallets')) return;
       setHTML(el('vx-root'), html);
-      ctx.state.address = (await import('./shared.js?v=20261122b-v252-cd9f3263c-4c2e42335e')).readAddress();
+      ctx.state.address = (await import('./shared.js?v=20261122b-v252-cacc9602f-0338806c3f')).readAddress();
       if (ctx.current() !== 'Wallet' || !el('vx-root') || !el('wallets')) return;
       setHTML(el('wallets'), walletsPanel()); bindWatch();
       const on = (id, fn) => { const n = el(id); if (n) n.onclick = fn; };
       on('vx-create', () => walletFlow('create', refresh)); on('vx-restore', () => walletFlow('restore', refresh));
       on('vx-add-wallet', () => addWalletChooser(refresh));
       on('vx-lock', () => { V.lock(); refresh(); });
-      on('vx-export', async () => { const blob = new Blob([await V.exportFile()], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `parano1d-world-wallet-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); el('vx-status').textContent = 'Encrypted backup downloaded. Store it somewhere other than this device.'; });
+      on('vx-export', async () => { let file; try { file = await V.exportFile(); } catch (e) { el('vx-status').textContent = e.message; return; } const blob = new Blob([file], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `parano1d-world-wallet-backup-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); el('vx-status').textContent = 'Encrypted backup downloaded. Store it somewhere other than this device.'; });
       const file = el('vx-file');
       if (file) file.onchange = () => { const f = file.files[0]; file.value = ''; if (f) restoreFileFlow(f, refresh); };
       bindUnlock('vx-unlock', refresh);

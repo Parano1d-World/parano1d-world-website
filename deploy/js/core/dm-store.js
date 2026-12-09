@@ -1,4 +1,4 @@
-import { openDirect } from './private-chat.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { openDirect } from './private-chat.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 export const PER_CONVO = 500, ROLL_TO = 400, REQ_PER_SENDER = 20, REQ_TOTAL = 200;
 export const GONE_MS = 8 * 86400_000, GONE_MAX = 20000;

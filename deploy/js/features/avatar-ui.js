@@ -1,9 +1,10 @@
-import * as V from '../core/vault.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { svgIcon } from '../core/icons.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { OPTIONS, PRESETS, DEFAULT, preset, decode, encode, characterSVG, isPixel, isNonHuman, removeHumanLayers } from '../core/avatar-art.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { rememberRoot, loadMine, saveMine, myAvatarHTML, cleanMonogram, COLORS, SYMBOLS, SYMBOL_NAMES, symbolSVG } from '../core/avatar.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import * as Sealed from '../core/sealed.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { svgIcon } from '../core/icons.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { OPTIONS, PRESETS, DEFAULT, preset, decode, encode, characterSVG, isPixel, isNonHuman, removeHumanLayers } from '../core/avatar-art.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { rememberRoot, loadMine, saveMine, myAvatarHTML, cleanMonogram, COLORS, SYMBOLS, SYMBOL_NAMES, symbolSVG } from '../core/avatar.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const NAME_KEY = 'p1w_dm_name_v1';
 let rootCache = '';
@@ -11,7 +12,7 @@ export async function avatarRoot() {
   let ws = []; try { ws = await V.wallets(); } catch {}
   const w = ws.find(x => x.role === 'main') || ws[0];
   rootCache = w?.addresses?.[0]?.address || ''; rememberRoot(rootCache);
-  return { root: rootCache, wallet: w || null, name: (localStorage.getItem(NAME_KEY) || w?.nickname || '').slice(0, 64) };
+  return { root: rootCache, wallet: w || null, name: (Sealed.get(NAME_KEY) || w?.nickname || '').slice(0, 64) };
 }
 export const lastRoot = () => rootCache;
 

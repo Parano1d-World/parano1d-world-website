@@ -1,18 +1,18 @@
-import { heading, el, esc, ext } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { DASHBOARD } from '../core/local-ports.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { ASSET_V } from '../core/version.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { svgIcon } from '../core/icons.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { isPublicAddress, normalizeAddress, isWorkerLabel, isGpuIdList } from '../core/validation.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { KEYS, load } from '../core/store.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { loadDevice, saveDevice, forgetDevice, newKeyPair, signCommand, listDevices, setActiveRig } from '../core/device.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { ago } from './explorer.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { wizardShell, attachWizard } from './mining-setup.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { listAccounts } from '../core/accounts.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { APP_LINKS, IS_DESKTOP_APP } from '../core/flags.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { thisComputerCard } from './mining-thispc.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { rigCard, updatedLine, addComputerRow, miningHeader } from './rig-card.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { heading, el, esc, ext } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { DASHBOARD } from '../core/local-ports.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { ASSET_V } from '../core/version.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { svgIcon } from '../core/icons.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { isPublicAddress, normalizeAddress, isWorkerLabel, isGpuIdList } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { KEYS, load } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { loadDevice, saveDevice, forgetDevice, newKeyPair, signCommand, listDevices, setActiveRig } from '../core/device.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { ago } from './explorer.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { wizardShell, attachWizard } from './mining-setup.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { listAccounts } from '../core/accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { APP_LINKS, IS_DESKTOP_APP } from '../core/flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { thisComputerCard } from './mining-thispc.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { rigCard, updatedLine, addComputerRow, miningHeader } from './rig-card.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 export const POOLS = { 'gbpool-ssl': 'GB Pool · TLS', gbpool: 'GB Pool · standard', innovlab: 'InnovLab', 'luckypool-us': 'LuckyPool · US', suprnova: 'Suprnova', 'rplant-na': 'RPlant · North America' };
 
@@ -73,6 +73,7 @@ async function pairWith(code, name) {
 }
 const pairError = x => x.rig === 'not-configured' ? 'Your node gateway is not connected to this site yet.' : x.rig === 'offline' ? 'The rig is offline (the dashboard, tunnel or computer is off).' : x.message;
 function pairForm(msg = '', another = false) {
+  if (!el('rig-remote')) return;
   setHTML(el('rig-remote'), `<span class="section-kicker">CONTROL YOUR RIG</span><h3>${another ? 'Pair another computer' : 'Pair this device'}</h3>
    ${IS_DESKTOP_APP
     ? '<p class="muted">On the rig\'s mining dashboard press <b>Show pairing QR</b> and type the code shown under the QR here. This Desktop Wallet then controls the rig with its own key, kept on this computer.</p><details class="pair-manual" open><summary>Pairing code</summary>'
@@ -171,7 +172,7 @@ async function rigStatus() {
 let latestKit = null, latestAt = 0;
 async function publishedKitBuild() {
   if (Date.now() - latestAt < 30 * 60_000) return latestKit;
-  try { const m = await (await fetch('/downloads/manifest.json', { cache: 'no-store', credentials: 'omit' })).json(); const k = m.files?.['parano1d-world-rig-kit.zip']?.kitBuild; latestKit = /^[a-f0-9]{16}$/.test(k || '') ? k : null; latestAt = Date.now(); } catch {}
+  try { const m = await (await fetch('/downloads/manifest.json', { redirect: 'error', cache: 'no-store', credentials: 'omit' })).json(); const k = m.files?.['parano1d-world-rig-kit.zip']?.kitBuild; latestKit = /^[a-f0-9]{16}$/.test(k || '') ? k : null; latestAt = Date.now(); } catch {}
   return latestKit;
 }
 async function updateNote(st) {

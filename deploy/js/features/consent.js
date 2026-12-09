@@ -1,10 +1,13 @@
-import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { el } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { KEYS, loadRaw, save, remove } from '../core/store.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { IS_DESKTOP_APP } from '../core/flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { serverLookupsOn } from '../core/privacy-level.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { KEYS, loadRaw, save, remove } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 export const hasConsent = () => loadRaw(KEYS.consent, 'session') === 'yes';
 export const revokeConsent = () => remove(KEYS.consent, 'session');
-export function requestConsent() {
+export function requestConsent({ balance = false } = {}) {
+  if (!serverLookupsOn() && !(balance && !IS_DESKTOP_APP)) { modal('<div class="eyebrow">PRIVATE LEVEL</div><h2>Address lookups are off</h2><p class="muted">' + (IS_DESKTOP_APP ? 'In the Private level this computer doesn\'t send your addresses to our servers.' : 'In the Private level this browser doesn\'t send your addresses to our node for history, tokens or NFTs.') + ' Change it in Settings → Privacy if you want them from our node.</p>', { label: 'Address lookups are off' }); return Promise.resolve(false); }
   if (hasConsent()) return Promise.resolve(true);
   return new Promise(resolve => {
     let done = false; const finish = v => { if (!done) { done = true; resolve(v); } };

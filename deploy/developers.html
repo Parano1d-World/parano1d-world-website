@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<meta name="referrer" content="no-referrer"/>
+<meta name="robots" content="noindex, nofollow"/>
+<title>Parano1d World · Wallet Link developer test</title>
+<link rel="icon" href="/favicon.ico?v=20261122b-v252-cacc9602f" sizes="any"/>
+<meta name="theme-color" content="#020706"/>
+<link rel="stylesheet" href="/style.css?v=20261122b-v252-cacc9602f" integrity="sha384-oluF5bAg23/pV+m9Vx2B6feCBVlQq01iUBX1j2JGgRrjUmyISgyyQcmvofxEiH3n"/>
+<script src="/sdk/parano1d-connect.js" integrity="sha384-AFrxFD/wbufIy2QUQmqbAyXgQ+dy9NN1rwVk3tNQrHdK8u75JzpvAS1EMZj/sAHY"></script>
+</head>
+<body class="connect-mode">
+<header class="cx-top"><img src="/parano1d-emblem.png?v=20261122b-v252-cacc9602f" alt="" width="30" height="30"/><b>Parano<em>1</em>d World</b><span>Wallet Link developer test</span></header>
+<main class="cx dv-main">
+  <section class="panel">
+    <h1>Test Connect wallet with your wallet</h1>
+    <p class="muted">For wallet and site developers. This page uses the same script any site adds (<code>/sdk/parano1d-connect.js</code>) and the same Wallet Link as everyone (the Wallet Link specification and its test vectors are published in our public website repository on GitHub).</p>
+    <p class="muted small"><b>There is no Parano1d test network.</b> Everything here talks to mainnet. Steps 1 to 3 never move funds. Step 4 sends a real swap request for 0.000001 NOID (one micro-NOID) that your wallet shows in full; reject it unless you want to make that swap.</p>
+  </section>
+  <section class="panel">
+    <div class="card-label">1. CONNECT</div>
+    <p><button class="btn primary" id="dv-connect" type="button">Connect wallet</button> <button class="btn subtle" id="dv-change" type="button">Change wallet</button></p>
+    <div class="card-label">2. READ</div>
+    <p><button class="btn subtle" id="dv-chain" type="button">p1w_chainId</button> <button class="btn subtle" id="dv-accounts" type="button">p1w_accounts</button></p>
+    <div class="card-label">3. SIGN A MESSAGE (no funds)</div>
+    <p><button class="btn subtle" id="dv-sign" type="button">p1w_signMessage "Parano1d World developer test"</button></p>
+    <div class="card-label">4. SAMPLE SWAP (mainnet, 0.000001 NOID; reject it in your wallet)</div>
+    <p><button class="btn subtle" id="dv-trade" type="button">p1w_nativeRequest · trade</button></p>
+    <pre class="mono small" id="dv-req" aria-label="Request sent"></pre>
+    <div class="card-label">RESULT</div>
+    <pre class="mono small" id="dv-out" role="status" aria-live="polite">Nothing yet.</pre>
+  </section>
+</main>
+
+<script type="module" src="/js/dev-test.js?v=20261122b-v252-cacc9602f" integrity="sha384-FAOWo97dxtJHliYCcXuj3ykBIjAvG96Fx6U0R6YJJnTfZckM9vK/0ck3x63l6oDh"></script>
+</body>
+</html>

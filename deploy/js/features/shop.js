@@ -1,12 +1,12 @@
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { heading, panel, esc, el } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { copyText } from '../core/clipboard.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { highlight } from '../core/address-safety.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { formatMicro } from '../core/validation.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { qrSvg } from './receive.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { payLinkFor } from './charge.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { THEMES, themeOf, themeArt, ribbon, themePicker, bindPicker, USD_AMOUNTS, isEmail, cleanPhone, openEmail, openText, shareSheet } from './gift-themes.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { heading, panel, esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { copyText } from '../core/clipboard.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { highlight } from '../core/address-safety.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { formatMicro } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { qrSvg } from './receive.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { payLinkFor } from './charge.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { THEMES, themeOf, themeArt, ribbon, themePicker, bindPicker, USD_AMOUNTS, isEmail, cleanPhone, openEmail, openText, shareSheet } from './gift-themes.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const CART = 'parano1d_world_cart_v1', ORDERS = 'parano1d_world_orders_v1';
 const usd = c => '$' + (Number(c) / 100).toFixed(2);
@@ -23,6 +23,7 @@ async function post(path, body) {
   const r = await fetch(path, { method: 'POST', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => null); if (!r.ok || !j?.ok) throw new Error(String(j?.error || `HTTP ${r.status}`).slice(0, 240)); return j;
 }
+export const creditBalance = code => post('/api/store/credit-balance', { code });
 export const picOf = (pid, e) => e && e.photo ? `/api/store/mockup?id=${encodeURIComponent(pid + '--' + e.key)}` : `/merch/previews/${encodeURIComponent(e ? e.preview : '')}.png`;
 export const orderLink = (id, token) => `#Order?id=${encodeURIComponent(id)}&t=${encodeURIComponent(token)}`;
 
@@ -147,11 +148,12 @@ function giftView() {
   let amount = 25, design = 'christmas';
   b.querySelectorAll('[data-a]').forEach(x => x.onclick = () => { amount = Number(x.dataset.a); el('sg-custom').value = ''; b.querySelectorAll('[data-a]').forEach(y => { y.classList.toggle('on', y === x); y.setAttribute('aria-checked', String(y === x)); }); });
   const preview = () => { const box = b.querySelector('[data-preview]'); if (!box) return; const c = el('sg-custom').value.trim().replace(/^\$/, ''), dollars = c ? Number(c) : amount;
-    setHTML(box, creditFace(design, Number.isFinite(dollars) && dollars > 0 ? Math.round(dollars * 100) : 0, { to: clean(el('sg-to').value, 30), from: clean(el('sg-from').value, 30), message: clean(el('sg-msg').value, 80) || THEMES[design]?.msg || '' }, 'preview')); };
-  bindPicker(b, d => { design = d; const m = el('sg-msg'); if (m && THEMES[d]?.msg) m.placeholder = THEMES[d].msg; preview(); });
-  ['sg-to', 'sg-from', 'sg-msg', 'sg-custom'].forEach(id => { el(id).addEventListener('input', preview); });
+    setHTML(box, creditFace(design, Number.isFinite(dollars) && dollars > 0 ? Math.round(dollars * 100) : 0, { to: clean(el('sg-to').value, 30), from: clean(el('sg-from').value, 30), message: clean(el('sg-msg').value, 80) }, 'preview')); };
+  let msgOwn = false; const suggest = () => { if (!msgOwn) el('sg-msg').value = THEMES[design]?.msg || ''; };
+  bindPicker(b, d => { design = d; suggest(); preview(); });
+  ['sg-to', 'sg-from', 'sg-custom'].forEach(id => { el(id).addEventListener('input', preview); }); el('sg-msg').addEventListener('input', () => { msgOwn = true; preview(); });
   b.querySelectorAll('[data-a]').forEach(x => x.addEventListener('click', preview));
-  el('sg-msg').placeholder = THEMES[design]?.msg || ''; preview();
+  el('sg-msg').placeholder = 'Your message'; suggest(); preview();
   el('sg-form').onsubmit = async e => {
     e.preventDefault(); const err = el('sg-error'); err.textContent = '';
     const c = el('sg-custom').value.trim().replace(/^\$/, ''), dollars = c ? Number(c) : amount;
@@ -160,7 +162,7 @@ function giftView() {
     catch (x) { err.textContent = x.message; }
   };
   el('sb-form').onsubmit = async e => { e.preventDefault(); const out = el('sb-out'); out.textContent = 'Checking…';
-    try { const j = await post('/api/store/credit-balance', { code: el('sb-code').value }); out.textContent = `${usd(j.balanceCents)} left of ${usd(j.issuedCents)}`; } catch (x) { out.textContent = x.message; } };
+    try { const j = await creditBalance(el('sb-code').value); out.textContent = `${usd(j.balanceCents)} left of ${usd(j.issuedCents)}`; } catch (x) { out.textContent = x.message; } };
 }
 
 let poll = null; const stopPoll = () => { if (poll) clearInterval(poll); poll = null; };
@@ -172,7 +174,7 @@ export const order = {
     stopPoll(); const q = new URLSearchParams(ctx.query || ''), id = q.get('id') || '', t = q.get('t') || '';
     const draw = async () => {
       let o; try { o = (await post('/api/store/order-status', { id, token: t })).order; }
-      catch (x) { if (!el('or-box')) return stopPoll(); if (!el('or-status')) setHTML(el('or-box'), panel(`<h2>${esc(x.message)}</h2><a class="btn subtle" href="#Shop/orders">My orders</a>`, 'feature-panel')); return; }
+      catch (x) { if (!el('or-box')) return stopPoll(); if (!el('or-status')) setHTML(el('or-box'), panel(`<h2><span translate="no">${esc(x.message)}</span></h2><a class="btn subtle" href="#Shop/orders">My orders</a>`, 'feature-panel')); return; }
       const box = el('or-box'); if (!box) return stopPoll();
       if (['shipped', 'issued', 'expired'].includes(o.status)) stopPoll();
       const pay = o.status === 'awaiting' && o.micro;
@@ -191,7 +193,7 @@ export const order = {
         ${o.kind === 'merch' ? `<ul class="sh-lines">${o.items.map(l => `<li><div><b>${esc(l.title)}</b><div class="muted small">${l.emblemLabel ? esc(l.emblemLabel) + ' · ' : ''}${esc(l.size || '')} ${l.color ? '· ' + esc(l.color) : ''} · ${l.qty} × ${usd(l.priceCents)}</div></div></li>`).join('')}</ul>
           <dl class="vx-review txs-dl"><dt>Items</dt><dd>${usd(o.subtotalCents)}</dd><dt>Shipping</dt><dd>${usd(o.shippingCents)}</dd>${o.creditCents ? `<dt>Gift card</dt><dd>−${usd(o.creditCents)}</dd>` : ''}<dt>Paid in NOID</dt><dd>${usd(o.dueCents)}</dd></dl>` : ''}
         ${o.tracking.length ? `<div class="card-label">TRACKING</div>${o.tracking.map(s => `<p>${esc(s.carrier)} ${esc(s.number)} ${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Track parcel ↗</a>` : ''}</p>`).join('')}` : ''}
-        ${o.note ? `<p class="muted">${esc(o.note)}</p>` : ''}${o.paidTxid ? `<p class="muted small">Payment <a href="#Explorer/tx/${esc(o.paidTxid)}">${esc(o.paidTxid.slice(0, 14))}…</a> · ${Number(o.confirmations) || 0} confirmations</p>` : ''}
+        ${o.note ? `<p class="muted"><span translate="no">${esc(o.note)}</span></p>` : ''}${o.paidTxid ? `<p class="muted small">Payment <a href="#Explorer/tx/${esc(o.paidTxid)}">${esc(o.paidTxid.slice(0, 14))}…</a> · ${Number(o.confirmations) || 0} confirmations</p>` : ''}
         <div class="txs-actions"><button class="btn subtle" id="or-link" type="button">Copy order link</button><a class="btn subtle" href="#Shop">Shop</a></div><p class="muted small" id="or-copied" role="status"></p></div>`, 'feature-panel'));
       if (pay) { try { setHTML(el('or-qr'), qrSvg(payLinkFor(o.payTo, BigInt(o.micro)))); } catch {} el('or-copy').onclick = () => copyText(payLinkFor(o.payTo, BigInt(o.micro))).then(() => { el('or-copied').textContent = 'Payment link copied.'; }, () => {}); tick(o); }
       el('or-link').onclick = () => copyText(`https://parano1dworld.com/${orderLink(id, t)}`).then(() => { el('or-copied').textContent = 'Order link copied. Anyone with it can see this order.'; }, () => {});
@@ -208,19 +210,20 @@ export const order = {
   },
 };
 
+const money = c => (c % 100 ? usd(c) : '$' + (c / 100).toLocaleString('en-US'));
 const cardOf = id => (load(ORDERS, []).find(x => x.id === id) || {}).card || {};
 function creditFace(design, cents, c, seed = '') {
   const d = themeOf(design);
   return `<div class="gc-card gc-${d}">${themeArt(d, String(seed).length + (c.to || '').length)}<div class="gc-shine" aria-hidden="true"></div><div class="gc-top"><img src="/brand/noid-coin-128.png" alt="" width="40" height="40"/><span class="gc-brand">PARANO1D<small>MERCH GIFT CARD</small></span></div>
-    ${ribbon(d)}<div class="gc-amt">${cents ? usd(cents) : '$—'} <small>MERCH CREDIT</small></div>${c.to ? `<div class="gc-to">For ${esc(c.to)}</div>` : ''}${c.message ? `<div class="gc-msg">${esc(c.message)}</div>` : ''}${c.from ? `<div class="gc-from">From ${esc(c.from)}</div>` : ''}
+    ${ribbon(d)}<div class="gc-amt">${cents ? money(cents) : '$—'} <small>CREDIT</small></div>${c.to ? `<div class="gc-to">For ${esc(c.to)}</div>` : ''}${c.message ? `<div class="gc-msg"><span translate="no">${esc(c.message)}</span></div>` : ''}${c.from ? `<div class="gc-from">From ${esc(c.from)}</div>` : ''}
     <div class="gc-foot"><span>Spend at parano1dworld.com/#Shop</span><span>Never expires</span></div></div>`;
 }
 function giftFace(o) { const l = o.items[0] || {}; return creditFace(l.design, l.priceCents, cardOf(o.id), o.id); }
 function creditMessage(o, { text = false, codeLater = false } = {}) {
-  const c = cardOf(o.id), amt = usd((o.items[0] || {}).priceCents), who = c.from || 'Someone';
+  const c = cardOf(o.id), amt = money((o.items[0] || {}).priceCents), who = c.from || 'Someone';
   const subject = `${who} sent you a ${amt} Parano1d merch gift card`;
   const code = codeLater ? `${c.from || 'The sender'} will send you the code separately.` : `Your code: ${o.code}`;
-  if (text) return { subject, body: `${c.to ? 'Hi ' + c.to + '! ' : ''}${c.message ? c.message + ' ' : ''}${c.from ? '- ' + c.from : ''}\nA ${amt} Parano1d merch gift card for you. ${code}\nSpend it at https://parano1dworld.com/#Shop (enter the code at checkout). Never expires. Treat the code like cash.` };
+  if (text) return { subject, body: `${c.to ? 'Hi ' + c.to + '! ' : ''}${who} sent you a ${amt} Parano1d merch gift card.${c.message ? ` \u201c${c.message}\u201d` : ''}\n${code}\nSpend it at https://parano1dworld.com/#Shop (enter the code at checkout). Never expires. Treat the code like cash.` };
   return { subject, body: [c.to ? `Hi ${c.to},` : 'Hi,', '', ...(c.message ? [c.message, ''] : []), ...(c.from ? [`- ${c.from}`, ''] : []),
     `You've been given a ${amt} Parano1d merch gift card: credit for Parano1d caps, tees and hoodies.`, '', code, '', 'Spend it at https://parano1dworld.com/#Shop and enter the code at checkout. It never expires.',
     'Treat the code like cash and don\u2019t forward it. It works only in the Parano1d merch shop and can\u2019t be turned into cash or NOID, except where the law requires a cash refund of a small balance.'].join('\n') };

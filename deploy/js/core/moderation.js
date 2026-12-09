@@ -1,4 +1,4 @@
-import { ed25519Verify, toHex } from './courier.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { ed25519Verify, toHex } from './courier.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 export const SCOPE = 'com.koajent.parano1d.mainnet.public-room.v1';
 export const MAX_BYTES = 512_000;

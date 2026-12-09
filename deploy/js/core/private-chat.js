@@ -1,5 +1,5 @@
-import { chatIdentity, signBytes, boxSeal, boxOpen, toHex, fromHex } from './chat-keys.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { ed25519Verify, b64urlEncode, b64urlDecode, MAX_TEXT, MAX_ENVELOPE, MAX_LIFETIME_MS, CLOCK_SKEW_MS, isWeakPoint } from './courier.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { chatIdentity, signBytes, boxSeal, boxOpen, toHex, fromHex } from './chat-keys.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { ed25519Verify, b64urlEncode, b64urlDecode, MAX_TEXT, MAX_ENVELOPE, MAX_LIFETIME_MS, CLOCK_SKEW_MS, isWeakPoint } from './courier.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const enc = new TextEncoder(), dec = new TextDecoder('utf-8', { fatal: true });
 const DOMAIN = 'Paramo1d/Courier/envelope/1\0', CONTACT_DOMAIN = 'Paramo1d/Courier/contact/1\0';

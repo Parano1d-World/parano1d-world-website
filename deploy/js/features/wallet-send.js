@@ -1,14 +1,18 @@
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import * as V from '../core/vault.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { engine } from '../engine/engine.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { formatMicro } from '../core/validation.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { parseEscrow, escrowCall } from '../engine/escrow.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { localNodeReady, paymentContextLocally, sendLocally } from '../core/local-verifier.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { whilePaying } from '../core/payment-busy.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { load, KEYS } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { engine } from '../engine/engine.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { formatMicro } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { parseEscrow, escrowCall } from '../engine/escrow.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { localNodeReady, paymentContextLocally, sendLocally } from '../core/local-verifier.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const JOURNAL = 'p1w_pending_v1', KEEP_MS = 6 * 3600_000;
-const RANK = { authorized: 1, submitted: 2, confirmed: 3 }, mem = new Map();
+const RANK = { authorized: 1, submitted: 2, confirmed: 3, completed: 3, failed: 3 }, mem = new Map();
+const SETTLED = new Set(['confirmed', 'completed', 'failed']);
+export const isSettled = p => SETTLED.has(p?.state);
 const better = (a, b) => (RANK[b?.state] || 0) >= (RANK[a?.state] || 0) ? { ...a, ...b } : { ...a, ...b, state: a.state, submittedAt: a.submittedAt ?? b.submittedAt, confirmedAt: a.confirmedAt ?? b.confirmedAt };
 export function pendingList() {
   let stored = []; try { const v = JSON.parse(localStorage.getItem(JOURNAL) || '[]'); stored = Array.isArray(v) ? v.filter(p => p && /^[0-9a-f]{64}$/.test(p.txid)) : []; } catch {}
@@ -21,11 +25,14 @@ function savePending(list) {
   return false;
 }
 function upsert(p) { const cur = pendingList().find(x => x.txid === p.txid), next = cur ? better(cur, p) : p; mem.set(p.txid, next); const l = pendingList().filter(x => x.txid !== p.txid); l.unshift(next); savePending(l); }
-export const reservedSlots = owner => pendingList().filter(p => p.owner === owner && p.state !== 'confirmed' && Date.now() - p.at < KEEP_MS).flatMap(p => [...(p.inputs || []), ...(p.outputs || [])]);
+export const reservedSlots = owner => pendingList().filter(p => p.owner === owner && !isSettled(p) && Date.now() - p.at < KEEP_MS).flatMap(p => [...(p.inputs || []), ...(p.outputs || [])]);
 
 const paranoidOn = () => { try { return localStorage.getItem('parano1d_world_paranoid_v1') === 'on'; } catch { return false; } };
+const DEADLINE_MS = p => p === '/api/wallet/submit' ? 45_000 : 60_000;
 async function post(path, body, extra = {}) {
-  const r = await fetch(path, { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'content-type': 'application/json', ...(paranoidOn() ? { 'x-p1w-paranoid': 'on' } : {}), ...extra }, body: JSON.stringify(body) });
+  let r;
+  try { r = await fetch(path, { method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: AbortSignal.timeout(DEADLINE_MS(path)), headers: { 'content-type': 'application/json', ...(paranoidOn() ? { 'x-p1w-paranoid': 'on' } : {}), ...extra }, body: JSON.stringify(body) }); }
+  catch (x) { if (x?.name === 'TimeoutError' || x?.name === 'AbortError') throw new Error('Our node did not answer in time (HTTP 504). Nothing new was signed or sent.'); throw x; }
   const j = await r.json().catch(() => ({ ok: false, error: 'Bad response from the site' }));
   if (!r.ok || !j.ok) throw new Error(j.error || `Request failed (HTTP ${r.status})`);
   return j;
@@ -52,15 +59,23 @@ function progress(title, text) {
 }
 const step = t => { const n = el('ws-step'); if (n) n.textContent = t; };
 
-export async function planNoid(owner, to, units) {
+export async function planNoid(owner, to, units, { allowMax = false } = {}) {
   const ctx = await payContext(owner);
-  const plan = await engine({ op: 'plan_payment', owner, to, amount_micronoid: String(units), anchor_hex: ctx.anchor_hex, slots: ctx.slots, empty: ctx.empty, fees: ctx.fees, reserved: reservedSlots(owner) });
-  if (!plan.ok) { const m = /have (\d+), need (\d+)/.exec(plan.error || ''); throw new Error(m ? `Not enough NOID: the amount plus the network fee is ${formatMicro(BigInt(m[2]))} NOID, and this wallet can spend ${formatMicro(BigInt(m[1]))} NOID. Use Max to send everything minus the fee.` : plan.error); }
+  const ask = u => engine({ op: 'plan_payment', owner, to, amount_micronoid: String(u), anchor_hex: ctx.anchor_hex, slots: ctx.slots, empty: ctx.empty, fees: ctx.fees, reserved: reservedSlots(owner) });
+  let plan = await ask(units), asked = null;
+  if (!plan.ok) {
+    const m = /have (\d+), need (\d+)/.exec(plan.error || '');
+    if (allowMax && m && BigInt(units) <= BigInt(m[1])) {
+      const mx = await maxNoid(owner);
+      if (mx.units > 0n) { const again = await ask(mx.units); if (again.ok) { plan = again; asked = BigInt(units); units = mx.units; } }
+    }
+    if (!plan.ok) throw new Error(m ? `Not enough NOID: the amount plus the network fee is ${formatMicro(BigInt(m[2]))} NOID, and this wallet can spend ${formatMicro(BigInt(m[1]))} NOID. Use Max to send everything minus the fee.` : plan.error);
+  }
   const out = plan.review.outputs || [];
   if (!out.length || out[0].address !== to || out[0].amount_micronoid !== String(units)) throw new Error('The prepared payment differs from your request. Nothing was signed.');
   if (out.slice(1).some(o => o.address !== owner)) throw new Error('Change would not return to this wallet. Nothing was signed.');
   const fee = BigInt(plan.fee_micronoid);
-  return { operation: plan.operation, review: plan.review, fee, total: BigInt(units) + fee, height: ctx.height };
+  return { operation: plan.operation, review: plan.review, fee, units: BigInt(units), total: BigInt(units) + fee, height: ctx.height, ...(asked !== null ? { maxAdjusted: { asked } } : {}) };
 }
 
 export async function planEscrow(owner, escrow) {
@@ -108,16 +123,45 @@ export async function maxNoid(owner) {
   throw new Error('This wallet has too many small coins to send in one payment. Send a smaller amount first.');
 }
 
-export async function authorizeAndSubmit({ walletId, owner, to, units, plan, note = '', kind = 'NOID', label = '' }) {
+export async function planCombine(owner) {
+  const ctx = await payContext(owner), reserved = new Set(reservedSlots(owner)), fees = (ctx.fees || []).map(f => BigInt(f));
+  const coins = (ctx.slots || []).filter(x => x && !x.empty && x.owner === owner && !reserved.has(x.slot_index) && /^\d{1,20}$/.test(String(x.value)) && BigInt(x.value) > 0n)
+    .sort((a, b) => (BigInt(a.value) < BigInt(b.value) ? -1 : BigInt(a.value) > BigInt(b.value) ? 1 : 0));
+  if (coins.length < 2) throw new Error(coins.length ? 'Nothing to combine: this wallet holds one coin.' : 'Nothing to combine: this wallet has no coins that are free to spend.');
+  const base = { op: 'plan_payment', owner, to: owner, anchor_hex: ctx.anchor_hex, empty: ctx.empty, fees: ctx.fees, reserved: [...reserved] };
+  for (let k = Math.min(coins.length, fees.length); k >= 2; k--) {
+    const pick = coins.slice(0, k), sum = pick.reduce((t, x) => t + BigInt(x.value), 0n), units = sum - fees[k - 1];
+    if (units <= 0n) continue;
+    const plan = await engine({ ...base, slots: pick, amount_micronoid: String(units) });
+    if (!plan.ok) continue;
+    const out = plan.review?.outputs || [], ins = plan.review?.input_refs || [];
+    if (out.length !== 1 || out[0].address !== owner || out[0].amount_micronoid !== String(units) || ins.length !== k) continue;
+    const fee = BigInt(plan.fee_micronoid);
+    if (fee + units !== sum) continue;
+    return { operation: plan.operation, review: plan.review, fee, units, total: units + fee, height: ctx.height, coins: k, of: coins.length };
+  }
+  throw new Error('These coins are too small to combine: the network fee would use them up.');
+}
+
+const TX_EPOCH_BLOCKS = 144;
+function windowOf(plan) {
+  const h = Number(plan.height), refs = (plan.review.input_refs || []).filter(i => Number.isSafeInteger(i?.slot_index)).map(i => ({ slot: i.slot_index, cid: i.creation_id ?? null }));
+  return { ...(Number.isSafeInteger(h) && h > 0 ? { validThrough: h + TX_EPOCH_BLOCKS } : {}), ...(refs.length ? { inputRefs: refs } : {}) };
+}
+export const authorizeAndSubmit = args => whilePaying(() => authorizeAndSubmitInner(args));
+async function authorizeAndSubmitInner({ walletId, owner, to, units, plan, note = '', kind = 'NOID', label = '', noidOut, home = false }) {
+  { const lp = await import('../core/large-payment.js?v=20261122b-v252-cacc9602f-0338806c3f'), fee = BigInt(plan.fee ?? plan.review?.fee_micronoid ?? 0), noid = BigInt(noidOut ?? (kind === 'NOID' ? units : 0));
+    if (!(await lp.largePaymentPause(noid + fee, `${formatMicro(noid + fee).replace(/\.?0+$/, '')} NOID including the fee`))) return { ok: false, cancelled: true, error: 'Cancelled. Nothing was signed or sent.' }; }
   progress('Signing on this device', 'Your wallet engine is authorizing the payment. This takes about 10–20 seconds; keep this tab open.');
   let auth;
   try { auth = await V.authorizeOperation(walletId, plan.operation, plan.review.txid); }
   catch (x) { return failed(x.message + ' Nothing was sent.'); }
-  const rec = { txid: auth.txid, owner, to, units: String(units), fee: String(plan.fee ?? plan.review.fee_micronoid ?? '0'), kind, label, note, intent_hex: auth.intent_hex, at: Date.now(), state: 'authorized',
-    inputs: (plan.review.input_refs || []).map(i => i.slot_index), outputs: (plan.review.outputs || []).map(o => o.slot_index) };
-  upsert(rec);
+  const rec = { txid: auth.txid, owner, to, units: String(units), fee: String(plan.fee ?? plan.review.fee_micronoid ?? '0'), kind, label, note, intent_hex: auth.intent_hex, at: Date.now(), state: 'authorized', home: Boolean(home),
+    noid: String(noidOut ?? (kind === 'NOID' ? units : 0)),
+    inputs: (plan.review.input_refs || []).map(i => i.slot_index), outputs: (plan.review.outputs || []).map(o => o.slot_index), ...windowOf(plan) };
+  rec.held = heldOf(plan, rec); upsert(rec);
   step('Submitting the signed payment to the network…');
-  return submit(rec);
+  return { ...(await submit(rec)), signed: true };
 }
 export async function sweepWithKey({ masterHex, owner, to, label = 'Gift card claim' }) {
   if (!/^[0-9a-f]{64}$/.test(masterHex)) throw new Error('This claim code is not valid.');
@@ -128,19 +172,47 @@ export async function sweepWithKey({ masterHex, owner, to, label = 'Gift card cl
   const r = await engine({ op: 'authorize', master_hex: masterHex, operation: plan.operation, expected_txid: plan.review.txid });
   if (!r.ok) return failed((r.error || 'Authorization failed.') + ' Nothing was sent.');
   const rec = { txid: r.txid, owner, to, units: String(m.units), fee: String(plan.fee), kind: 'NOID', label, note: '', intent_hex: r.intent_hex, at: Date.now(), state: 'authorized',
-    inputs: (plan.review.input_refs || []).map(i => i.slot_index), outputs: (plan.review.outputs || []).map(o => o.slot_index) };
+    inputs: (plan.review.input_refs || []).map(i => i.slot_index), outputs: (plan.review.outputs || []).map(o => o.slot_index), ...windowOf(plan) };
   upsert(rec); step('Submitting the claim to the network\u2026');
   return submit(rec);
 }
+export function heldOf(plan, rec) { try { const outs = plan.review?.outputs || []; if (rec.kind !== 'NOID' || !outs.length || !outs.every(o => /^\d{1,20}$/.test(String(o.amount_micronoid ?? '')))) return null;
+  return String(outs.reduce((a, o) => a + BigInt(o.amount_micronoid), 0n) + BigInt(rec.fee || 0)); } catch { return null; } }
 async function submit(rec) {
   try {
     const r = await sendSigned(rec.intent_hex, rec.txid);
-    upsert({ ...rec, state: 'submitted', submittedAt: Date.now(), alreadyKnown: Boolean(r.already_known) });
-    done(rec); return { ok: true, txid: rec.txid };
+    upsert({ ...rec, state: 'submitted', submittedAt: Date.now(), lastSendAt: Date.now(), alreadyKnown: Boolean(r.already_known) });
+    if (rec.home) sentHome(rec); else done(rec); return { ok: true, txid: rec.txid };
   } catch (x) {
-    upsert({ ...rec, state: 'authorized', lastError: x.message });
-    return failed(`${x.message} The signed payment is saved on this device; its coins stay reserved. Use “Retry identical payment” — it re-sends the same signed bytes, never a second payment.`);
+    upsert({ ...rec, state: 'authorized', lastSendAt: Date.now(), lastError: x.message });
+    return failed(`${x.message} The signed payment is saved on this device and its coins stay reserved. It is sent again by itself every minute while this site is open: the same signed bytes, never a second payment. “Retry identical payment” does the same at once.`);
   }
+}
+const short = a => `${String(a).slice(0, 6)}…${String(a).slice(-4)}`;
+const masked = () => { try { return load(KEYS.mask, false) === true; } catch { return false; } };
+export function whatOf(rec) {
+  if (rec.kind === 'combine') return 'Combined coins';
+  if (rec.kind === 'NOID') return masked() ? 'NOID' : formatMicro(BigInt(rec.units)).replace(/\.?0+$/, '') + ' NOID';
+  return rec.label || (rec.kind === 'nft' ? 'NFT' : 'Tokens');
+}
+export function banner(text, tone = 'ok') {
+  let box = document.querySelector('.p1w-banners');
+  if (!box) { box = document.createElement('div'); box.className = 'p1w-banners'; document.body.append(box); }
+  const b = document.createElement('div'); b.className = `p1w-banner ${tone}`; b.setAttribute('role', 'status'); b.textContent = text;
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'p1w-banner-x'; x.setAttribute('aria-label', 'Dismiss'); x.textContent = '×'; x.onclick = () => b.remove(); b.append(x);
+  box.append(b); while (box.children.length > 3) box.firstElementChild.remove(); setTimeout(() => b.remove(), 9000);
+}
+function sentHome(rec) {
+  closeModal(); location.hash = '#Home';
+  banner(`Sent ${whatOf(rec)} · confirming · to ${short(rec.to)} · tx ${rec.txid.slice(0, 6)}…${rec.txid.slice(-4)}`);
+}
+export function pendingFor(owner) {
+  const list = pendingList().filter(p => p.owner === owner && !isSettled(p) && Date.now() - p.at < KEEP_MS);
+  let micro = 0n, spend = 0n, change = false; for (const p of list) { try { const own = BigInt(p.noid ?? (p.kind === 'NOID' ? p.units : 0)) + BigInt(p.fee || 0), held = p.held ? BigInt(p.held) : own; spend += own; micro += held > own ? held : own; if (held > own) change = true; } catch {} }
+  return { count: list.length, micro, spend, change };
+}
+export function confirmingFor(owner) {
+  return pendingList().filter(p => p.owner === owner && p.state === 'confirmed' && !p.final && Number.isSafeInteger(p.conf) && p.conf < FINALITY && Date.now() - (p.confirmedAt || p.at) < 3 * 3600_000).map(p => ({ txid: p.txid, conf: Math.max(1, p.conf), what: whatOf(p) }));
 }
 function done(rec) {
   modal(`<div class="txs txs-done"><div class="txs-ok" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23"/><path d="m15 27 7.5 7.5L37.5 19"/></svg></div>
@@ -156,20 +228,66 @@ function failed(msg) {
   el('ws-close').onclick = closeModal; return { ok: false, error: msg };
 }
 
-export async function reconcile() {
-  const list = pendingList(); let changed = false;
+const BACKOFF = [60_000, 180_000, 600_000, 1_800_000];
+export const FINALITY = 18, RESEND_UNSENT_MS = 60_000, RESEND_SENT_MS = 5 * 60_000;
+const confOf = r => { const c = Number(r?.confirmations ?? r?.tx?.confirmations ?? r?.data?.confirmations); return Number.isSafeInteger(c) && c >= 0 ? c : null; };
+const nextCheck = (p, now) => { const age = now - (p.submittedAt || p.at); if (age < 25 * 60_000) return now + 30_000; const n = Math.min((p.checks || 0), BACKOFF.length - 1); return now + BACKOFF[n]; };
+const kindWord = p => p.kind === 'combine' ? 'Combine coins' : p.kind === 'NOID' ? 'Payment' : p.kind === 'nft' ? 'NFT transfer' : 'Token transfer';
+export async function reconcile({ now = Date.now(), force = false } = {}) {
+  const list = pendingList(); let changed = false; const ctxs = new Map();
+  const ctxOf = owner => { if (!ctxs.has(owner)) ctxs.set(owner, payContext(owner).catch(() => null)); return ctxs.get(owner); };
   for (const p of list) {
-    if (p.state === 'confirmed') continue;
-    try { const r = await apiGet('/api/explorer/tx?id=' + p.txid, { timeoutMs: 8000 }); if (r?.ok !== false && (r?.data || r?.tx || r?.height)) { p.state = 'confirmed'; p.confirmedAt = Date.now(); mem.set(p.txid, { ...p }); changed = true; } } catch {}
+    if (p.state === 'confirmed' && !p.final && now - (p.confirmedAt || p.at) < 3 * 3600_000 && (force || !p.nextConfAt || now >= p.nextConfAt)) {
+      let c = null; try { c = confOf(await apiGet('/api/explorer/tx?id=' + p.txid, { timeoutMs: 8000 })); } catch {}
+      if (c !== null && c !== p.conf) { p.conf = c; if (c >= FINALITY) p.final = true; mem.set(p.txid, { ...p }); changed = true; }
+      p.nextConfAt = now + 30_000; continue; }
+    if (isSettled(p) || (!force && p.nextCheckAt && now < p.nextCheckAt)) continue;
+    let r = null; try { r = await apiGet('/api/explorer/tx?id=' + p.txid, { timeoutMs: 8000 }); } catch {}
+    if (r?.ok !== false && (r?.data || r?.tx || r?.height)) {
+      const h = Number(r?.height ?? r?.data?.height ?? r?.tx?.height), c0 = confOf(r);
+      Object.assign(p, { state: 'confirmed', confirmedAt: now, conf: c0 ?? 1, final: c0 !== null && c0 >= FINALITY, ...(Number.isSafeInteger(h) && h > 0 ? { block: h } : {}) }); mem.set(p.txid, { ...p }); changed = true;
+      import('../core/notify.js?v=20261122b-v252-cacc9602f-0338806c3f').then(n => n.notify(`${kindWord(p)} confirmed`, `${whatOf(p)} · in a block`, 'p1w-conf', p.kind === 'NOID' ? 'sent-noid' : p.kind === 'nft' ? 'sent-nft' : 'sent-token')).catch(() => {});
+      banner(`${kindWord(p)} confirmed · ${whatOf(p)} · to ${short(p.to)} · in a block`); continue;
+    }
+    const refs = p.inputRefs || [];
+    if (p.validThrough && refs.length) {
+      const ctx = await ctxOf(p.owner), tip = Number(ctx?.height);
+      if (ctx && Number.isSafeInteger(tip) && tip > p.validThrough + 6) {
+        const shared = list.some(o => o !== p && o.owner === p.owner && o.state !== 'failed' && (o.inputs || []).some(i => refs.some(x => x.slot === i)));
+        if (!shared) {
+          const coins = (ctx.slots || []).filter(c => c && c.owner === p.owner && !c.empty);
+          const here = refs.filter(x => coins.some(c => c.slot_index === x.slot && (x.cid === null || String(c.creation_id) === String(x.cid))));
+          const out = here.length === refs.length ? 'failed' : here.length === 0 ? 'completed' : null;
+          if (out) { Object.assign(p, { state: out, settledAt: now, block: tip }); mem.set(p.txid, { ...p }); changed = true;
+            banner(out === 'failed' ? `${kindWord(p)} didn\u2019t go through · ${whatOf(p)} · the coins are back in your balance` : `${kindWord(p)} completed · ${whatOf(p)} · its coins are spent`, out === 'failed' ? 'warn' : 'ok'); continue; }
+        }
+      }
+    }
+    if (p.intent_hex && (p.state === 'authorized' || p.state === 'submitted')) {
+      const since = now - (p.lastSendAt || p.submittedAt || p.at), due = p.state === 'authorized' ? since >= RESEND_UNSENT_MS : since >= RESEND_SENT_MS;
+      let open = true; if (p.validThrough) { const ctx = await ctxOf(p.owner), tip = Number(ctx?.height); if (Number.isSafeInteger(tip) && tip > p.validThrough) open = false; }
+      if (due && open) { p.lastSendAt = now; p.resends = (p.resends || 0) + 1;
+        try { const r2 = await sendSigned(p.intent_hex, p.txid); if (p.state === 'authorized') { Object.assign(p, { state: 'submitted', submittedAt: now, alreadyKnown: Boolean(r2?.already_known), lastError: undefined }); banner(`${kindWord(p)} sent · ${whatOf(p)} · confirming`); } }
+        catch (x) { p.lastError = String(x.message || x).slice(0, 160); } } }
+    p.nextCheckAt = nextCheck(p, now); if (p.state === 'authorized') p.nextCheckAt = Math.min(p.nextCheckAt, now + RESEND_UNSENT_MS); if (now - (p.submittedAt || p.at) >= 25 * 60_000) p.checks = (p.checks || 0) + 1; mem.set(p.txid, { ...p }); changed = true;
   }
-  const kept = list.filter(p => p.state !== 'confirmed' || Date.now() - (p.confirmedAt || p.at) < 24 * 3600_000).filter(p => Date.now() - p.at < 3 * 24 * 3600_000);
+  const kept = list.filter(p => !isSettled(p) || now - (p.confirmedAt || p.settledAt || p.at) < 24 * 3600_000).filter(p => now - p.at < 3 * 24 * 3600_000);
   if (changed || kept.length !== list.length) savePending(kept);
   return kept;
 }
+export function stateText(p) {
+  if (p.state === 'confirmed' && !p.final && Number.isSafeInteger(p.conf) && p.conf < FINALITY) return `Confirming · ${Math.max(1, p.conf)} of ${FINALITY}${p.block ? ` · block ${p.block.toLocaleString('en-US')}` : ''}`;
+  if (p.state === 'confirmed') return p.block ? `In block ${p.block.toLocaleString('en-US')}` : 'Finalized · in a block';
+  if (p.state === 'completed') return `Completed · its coins are spent in your balance${p.block ? ` (block ${p.block.toLocaleString('en-US')})` : ''}`;
+  if (p.state === 'failed') return `Didn\u2019t go through · the coins are back in your balance${p.block ? ` (block ${p.block.toLocaleString('en-US')})` : ''}`;
+  return p.state === 'submitted' ? 'Pending · waiting for a block' : 'Pending · signed, not yet accepted';
+}
+export const stateTag = p => p.state === 'failed' ? 'failed' : isSettled(p) ? 'done' : 'pending';
 export function pendingHtml(list) {
   if (!list.length) return '';
-  return `<div class="ws-pending"><div class="card-label">FROM THIS DEVICE</div><ul>${list.slice(0, 8).map(p => `<li><span><b>${esc(p.kind === 'NOID' ? formatMicro(BigInt(p.units)).replace(/\.?0+$/, '') + ' NOID' : p.label || 'Transfer')}</b> → <span class="mono">${esc(p.to.slice(0, 8))}…${esc(p.to.slice(-6))}</span></span>
-    <span class="ws-state ${esc(p.state)}">${p.state === 'confirmed' ? 'Confirmed' : p.state === 'submitted' ? 'Submitted · confirming' : 'Signed · not yet accepted'}</span>
+  const rows = [...list].sort((a, b) => (isSettled(a) - isSettled(b)) || ((b.at || 0) - (a.at || 0)));
+  return `<div class="ws-pending"><div class="card-label">FROM THIS DEVICE</div><ul>${rows.slice(0, 8).map(p => `<li><span><b>${esc(p.kind === 'NOID' ? formatMicro(BigInt(p.units)).replace(/\.?0+$/, '') + ' NOID' : p.label || 'Transfer')}</b> → <span class="mono">${esc(p.to.slice(0, 8))}…${esc(p.to.slice(-6))}</span></span>
+    <span class="ws-state ${esc(stateTag(p))}">${esc(stateText(p))}</span>
     ${p.state === 'authorized' ? `<button class="mini" data-resubmit="${esc(p.txid)}">Retry identical payment</button>` : `<a class="mini" href="#Explorer/tx/${esc(p.txid)}">Explorer</a>`}</li>`).join('')}</ul></div>`;
 }
 export function bindPending(root, after) {

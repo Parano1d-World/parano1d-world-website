@@ -1,7 +1,7 @@
-import { el, esc } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { isPublicAddress, normalizeAddress, looksLikeSecret } from '../core/validation.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { KEYS, save, loadRaw, remove } from '../core/store.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { el, esc } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { isPublicAddress, normalizeAddress, looksLikeSecret } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { KEYS, save, loadRaw, remove } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 export function maskAddr(a) { return a ? a.slice(0, 13) + '…' + a.slice(-9) : 'Not added'; }
 

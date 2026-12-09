@@ -1,17 +1,20 @@
-import { setNodeChip } from '../core/node-chip.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { esc, el, ext } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { createBackoff, retryLabel } from '../core/retry.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { formatMicro, isPublicAddress, normalizeAddress, isTxid } from '../core/validation.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { normalizeNetwork } from '../data/chain-reader.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { tokensPanel, tokensPage, tokenPage, holdingsPanel, tname } from './explorer-tokens.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { seriesChart, attachCharts, sparkLine, chartRange, onChartRange } from '../core/chart.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { exchangesShell, attachExchanges } from './explorer-exchanges.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { fillAssetMedia } from '../core/assetmeta.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { labelBadge, claimBadge, claimOf, claim, unclaim, richTable, richSummary, entityCards, exchangeTotals, exchangeStrip, labelEvents, claimsPanel, attachClaims, entityDetail, distributionPanel, lockBox } from './explorer-entities.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { setNodeChip, offlineWord } from '../core/node-chip.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc, el, ext } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { isParanoid } from '../core/theme.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { createBackoff, retryLabel } from '../core/retry.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { formatMicro, isPublicAddress, normalizeAddress, isTxid } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { normalizeNetwork } from '../data/chain-reader.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { tokensPanel, tokensPage, tokenPage, holdingsPanel, tname } from './explorer-tokens.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { seriesChart, attachCharts, sparkLine, chartRange, onChartRange } from '../core/chart.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { exchangesShell, attachExchanges } from './explorer-exchanges.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { fillAssetMedia } from '../core/assetmeta.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { labelBadge, claimBadge, claimOf, claim, unclaim, richTable, richSummary, entityCards, exchangeTotals, exchangeStrip, labelEvents, claimsPanel, attachClaims, entityDetail, distributionPanel, lockBox } from './explorer-entities.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
+function indexGap() { const c = cache.status?.coverage; if (!c || !(c.bodiesMissing > 0) || !(c.blocks > 0)) return '';
+  const have = Math.max(0, c.blocks - c.bodiesMissing), pct = Math.floor(have / c.blocks * 100); return ` · counts only the ${pct}% of blocks indexed so far (${num(c.bodiesMissing)} older blocks still missing), so the full history can be larger`; }
 const FINALITY = 18, TARGET_SECONDS = 30;
 let timers = [];
 const cache = { status: null, blocks: null, labels: new Map() };
@@ -363,7 +366,7 @@ function fillNetwork(n) {
 function sourceBadge(online, s) {
   const top = el('network-status');
   const b = online && lastBackup;
-  if (top) setNodeChip(b ? 'sync' : online ? (s?.nodeOnline ? 'ok' : 'sync') : 'down', b ? 'BACKUP DATA' : online ? (s?.nodeOnline ? 'SYNCED' : 'SYNCHRONIZING') : 'NODE NOT CONNECTED');
+  if (top) setNodeChip(b ? 'sync' : online ? (s?.nodeOnline ? 'ok' : 'sync') : 'down', b ? 'SYNCING' : online ? (s?.nodeOnline ? 'SYNCED' : 'SYNCING') : offlineWord());
   const n = el('xp-source'); if (!n) return;
   n.dataset.state = b ? 'warn' : online ? (s?.nodeOnline ? 'ok' : 'warn') : 'down';
   setHTML(n, `<span class="xp-pulse" aria-hidden="true"></span><span>${b ? esc(b.text) + ' · our node is restarting' : online ? (s?.nodeOnline ? 'Live · own node' : 'Gateway up · node catching up') : 'Node not connected'}</span>${online && !b ? provenanceBadge('node-verified') : provenanceBadge('explorer-indexed')}`);
@@ -397,13 +400,31 @@ async function showTx(id) {
     <section class="xp-panel xp-detail"><div class="xp-detail-head">${ring(t.confirmations, 64)}<div><h2>${t.coinbase ? 'Coinbase reward' : t.contract ? 'Contract ' + esc(t.contract) : 'Payment'}</h2><p class="muted">${t.finality === 'final' ? 'Final. It cannot be reversed by a reorg.' : `${t.confirmations} of 18 confirmations. Final in about ${Math.max(0, 18 - t.confirmations) * 30 / 60 | 0} min.`}</p></div>${prov(t.provenance)}</div>
     <dl class="xp-kv"><dt>Transaction ID</dt><dd class="mono">${esc(t.txid)}</dd><dt>Block</dt><dd>${link('block', String(t.height), '#' + num(t.height))} · position ${t.position}</dd><dt>From</dt><dd>${t.inputOwner ? link('address', t.inputOwner, t.inputOwner) : t.coinbase ? 'New coins (block reward)' : '—'}</dd>
      <dt>Total in</dt><dd>${noid(t.inputSumMicro)} NOID</dd><dt>Total out</dt><dd>${noid(t.outputSumMicro)} NOID</dd><dt>Fee</dt><dd>${noid(String(t.feeMicro ?? ''))} NOID</dd><dt>Pages</dt><dd>${t.pages ?? '—'}</dd></dl></section>
+    <section class="xp-panel" id="xp-proof"><div class="xp-panel-head"><h2>Checked in this browser</h2><button class="mini" id="xp-proof-go" type="button">Check now</button></div><p class="muted" id="xp-proof-out">This page can check the payment itself: the same block headers from our node and the public Parano1d node, their proof of work and links, and the payment inside the block’s transaction root. About 20 small requests.</p></section>
     <div class="xp-grid2"><section class="xp-panel"><div class="xp-panel-head"><h2>Inputs</h2></div>${r.inputs.length ? `<ul class="xp-io">${r.inputs.map(i => `<li><span>Slot ${num(i.slot)}</span><b>${noid(String(i.amountMicro ?? ''))} NOID</b></li>`).join('')}</ul>` : '<p class="muted">No inputs (new coins).</p>'}</section>
     <section class="xp-panel"><div class="xp-panel-head"><h2>Outputs</h2></div><ul class="xp-io">${r.outputs.map(o => `<li><span>${o.owner ? link('address', o.owner, short(o.owner, 12, 6)) : 'Unknown owner'}</span><b>${noid(String(o.amountMicro ?? ''))} NOID</b></li>`).join('')}</ul></section></div>`);
+    el('xp-proof-go').onclick = () => proofCheck(t.txid); if (/[?&]check\b/.test(location.hash)) proofCheck(t.txid);
   } catch (e) { detailError(e); }
+}
+async function proofCheck(txid) {
+  const out = el('xp-proof-out'), go = el('xp-proof-go'); if (!out) return;
+  if (isParanoid()) { out.textContent = 'Parano1d mode uses our node only, so the second source (the public node) isn\u2019t asked and this check isn\u2019t made.'; return; }
+  go.disabled = true; out.className = 'muted'; out.textContent = 'Checking in this browser…'; const t0 = performance.now();
+  const rpc = async (src, method, params) => { const r = await fetch('/api/chain-rpc', { redirect: 'error', method: 'POST', cache: 'no-store', credentials: 'omit', headers: { 'content-type': 'application/json', ...(src === 'public' ? { 'x-p1w-source': 'public' } : {}) }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'paranoid_' + method, params }) });
+    const j = await r.json(); if (j.error) throw new Error(j.error.message || 'error'); return j.result; };
+  try {
+    const { checkPayment } = await import('../core/chain-proof.js?v=20261122b-v252-cacc9602f-0338806c3f');
+    const r = await checkPayment(txid, { read: rpc, txidsOf: async h => (await xp('block', 'id=' + h)).transactions.map(x => x.txid) });
+    const ms = Math.round(performance.now() - t0);
+    if (r.ok) { out.className = 'xp-proof-ok'; out.textContent = `Checked in this browser · block ${r.height.toLocaleString('en-US')} with ${r.confirmations} block${r.confirmations === 1 ? '' : 's'} on top. Our node and the public node gave the same headers; their proof of work and links check out; the payment is in the block\u2019s transaction root. (${ms} ms)`; }
+    else { out.className = /disagree|proof of work|doesn\u2019t link|doesn't link|doesn.t match its header/.test(r.reason) ? 'xp-proof-bad' : 'muted'; out.textContent = 'Not checked in this browser: ' + r.reason; }
+  } catch { out.className = 'muted'; out.textContent = 'Not checked in this browser: the sources could not be reached right now.'; }
+  finally { go.disabled = false; }
 }
 async function showAddress(id, page = 1) {
   try {
     const r = await xp('address', `id=${id}&page=${page}`); sourceBadge(true, { nodeOnline: true });
+    if (!cache.status) cache.status = await xp('status').catch(() => null);
     const cb = r.history.filter(h => h.coinbase), cbSum = cb.reduce((s, h) => s + BigInt(h.receivedMicro || '0'), 0n);
     setHTML(el('xp-body'), `<nav class="xp-crumbs" aria-label="Breadcrumb"><a href="#Explorer">Explorer</a> › Address</nav>
     <section class="xp-panel xp-detail"><div class="xp-detail-head"><div class="xp-addr-icon" aria-hidden="true">◎</div><div><h2>${r.label ? esc(r.label.entity) : 'Address'}</h2><p class="mono xp-break">${esc(r.address)}</p><p class="xp-labels">${labelBadge(r.label)}${claimBadge(claimOf(r.address))}</p></div>
@@ -411,7 +432,7 @@ async function showAddress(id, page = 1) {
      ${(() => { const m = /locked until block ([\d,]{1,12})/i.exec(r.label?.role || ''); return m ? lockBox({ lockedMicro: r.balanceMicro, unlockHeight: Number(m[1].replace(/,/g, '')), tip: cache.status?.chain?.height ?? null }) : ''; })()}
      <div class="xp-stats xp-stats-3"><article class="xp-stat"><span>BALANCE</span><strong><img class="noid-ico" src="/brand/noid-coin-128.png" alt="" width="16" height="16"/>${r.balanceMicro === null ? '—' : noid(r.balanceMicro)} NOID</strong><small>${prov(r.balanceProvenance)} current live State</small></article>
       <article class="xp-stat"><span>LIVE OUTPUTS</span><strong>${num(r.liveOutputs)}</strong><small>Unspent pieces of balance</small></article>
-      <article class="xp-stat"><span>INDEXED TRANSACTIONS</span><strong>${num(r.total)}</strong><small>${cb.length ? `${cb.length} mining rewards on this page · ${noid(cbSum.toString())} NOID` : 'Payments seen by the index'}</small></article></div>
+      <article class="xp-stat"><span>INDEXED TRANSACTIONS</span><strong>${num(r.total)}</strong><small>${cb.length ? `${cb.length} mining rewards on this page · ${noid(cbSum.toString())} NOID` : 'Payments seen by the index'}${indexGap()}</small></article></div>
      ${(r.balanceHistory || []).length > 1 ? `<h3 class="xp-sub">Balance history</h3><div id="xp-balchart">${balanceChart(r.balanceHistory)}</div>` : ''}
      <p class="muted">${esc(r.coverageNote)}</p></section>
     <section class="xp-panel" id="xp-holdings"><div class="xp-panel-head"><h2>Holdings</h2><span class="fine-label">TOKENS &amp; NFTS · VERIFIED</span></div><div id="xp-holdings-body"><p class="muted">Loading…</p></div></section>

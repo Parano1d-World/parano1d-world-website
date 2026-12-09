@@ -1,15 +1,15 @@
-import { setNodeChip } from '../core/node-chip.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { dashMarkup, attachDash } from './wallet-dash.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import * as V from '../core/vault.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { readAddress } from './shared.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { playUrl } from '../core/game-link.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { esc, ext } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { normalizeNetwork } from '../data/chain-reader.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { el } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { ASSET_V } from '../core/version.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { setNodeChip, offlineWord } from '../core/node-chip.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { dashMarkup, attachDash } from './wallet-dash.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { readAddress } from './shared.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { playUrl } from '../core/game-link.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc, ext } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { normalizeNetwork } from '../data/chain-reader.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { ASSET_V } from '../core/version.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 export function desktopOs(ua = navigator.userAgent, plat = navigator.userAgentData?.platform || navigator.platform || '', touch = navigator.maxTouchPoints || 0) {
   if (/iPhone|iPad|iPod|Android/.test(ua) || (/Mac/.test(plat) && touch > 1)) return null;
@@ -19,8 +19,8 @@ function desktopCta() {
   let os = null; try { os = desktopOs(); } catch {}
   return `<a class="dw-cta" href="/desktop-wallet" id="home-dw"><span class="dw-cta-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span><span class="dw-cta-t"><b>${os ? `Download the Desktop Wallet for ${os}` : 'Get the Desktop Wallet'}</b><small>${os ? 'Free · wallet, explorer and one-click mining' : 'For Windows, Mac and Linux · open this page on your computer'}</small></span></a>`;
 }
-import { svgIcon } from '../core/icons.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { GAME_LIVE, APP_LINKS } from '../core/flags.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { svgIcon } from '../core/icons.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { GAME_LIVE, APP_LINKS } from '../core/flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const FEATURES = [
   { name: 'Wallet', desc: 'Create or restore a wallet in the official NOID format, protected by your password and PIN.', icon: 'Wallet', wi: 'home', go: 'Wallet', status: 'Encrypted on this device' },
@@ -68,21 +68,21 @@ export default {
 
 export async function checkNetwork(ctx) {
   const status = el('network-status'), summary = el('network-summary');
-  if (status) setNodeChip('sync', 'CHECKING OUR NODE');
+  if (status) setNodeChip('sync', 'SYNCING');
   try {
     const r = await apiGet('/api/explorer/status');
     const h = Number.isSafeInteger(r.chain?.height) ? r.chain.height : null, live = r.nodeOnline === true;
-    if (status) setNodeChip(live ? 'ok' : 'sync', live ? 'SYNCED' : 'SYNCHRONIZING');
+    if (status) setNodeChip(live ? 'ok' : 'sync', live ? 'SYNCED' : 'SYNCING');
     if (summary) setHTML(summary, `Our node${h !== null ? ` · height ${h.toLocaleString()}` : ' · height not reported'}${Number.isSafeInteger(r.peers) ? ` · ${r.peers} peers` : ''} ${provenanceBadge('node-verified')} <a href="#Explorer">Open explorer →</a>`);
     return;
   } catch (nodeErr) {
     try {
       const r = await apiGet('/api/network');
       const n = normalizeNetwork(r.data);
-      if (status) setNodeChip('down', 'NODE AWAY · PUBLIC INDEX');
+      if (status) setNodeChip('down', offlineWord());
       if (summary) setHTML(summary, `Our node is not reachable right now, so this is NOID Scan's public index${n.tipHeight !== null ? ` · tip height ${n.tipHeight.toLocaleString()}` : ' · height not reported'} ${provenanceBadge('explorer-indexed', r.fetchedAt)}`);
     } catch (e) {
-      if (status) setNodeChip('down', 'NODE UNAVAILABLE');
+      if (status) setNodeChip('down', offlineWord());
       if (summary) summary.textContent = 'Our node is not reachable (' + nodeErr.message + '). ' + (/Paranoid/.test(e.message) ? 'Paranoid mode allows only our node, so no other site was asked.' : 'The public index is unavailable too (' + e.message + ').') + ' No network state was verified.';
     }
   }

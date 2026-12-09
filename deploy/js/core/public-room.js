@@ -1,5 +1,5 @@
-import { apiGet } from './api.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { openGroupEnvelope } from './courier.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { apiGet } from './api.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { openGroupEnvelope } from './courier.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 export const WINDOW = 200;
 export const RULES = [

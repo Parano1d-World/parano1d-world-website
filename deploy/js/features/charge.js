@@ -1,13 +1,14 @@
-import { copyText } from '../core/clipboard.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { heading, panel, esc, el } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { getPrice, lastPrice } from '../core/price.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { highlight } from '../core/address-safety.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { isPublicAddress, normalizeAddress, parseNoidAmount, formatMicro } from '../core/validation.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { qrSvg } from './receive.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import * as V from '../core/vault.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { listAccounts } from '../core/accounts.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { copyText } from '../core/clipboard.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { amountEntry, noteBox, units } from '../core/amount-entry.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { heading, panel, esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { getPrice, lastPrice } from '../core/price.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { highlight } from '../core/address-safety.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { isPublicAddress, normalizeAddress, parseNoidAmount, formatMicro } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { qrSvg } from './receive.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { listAccounts } from '../core/accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const QUOTE_MS = 10 * 60_000, SITE = 'https://parano1dworld.com';
 const plain = micro => formatMicro(micro).replace(/,/g, '');
@@ -23,6 +24,10 @@ export function usdToMicro(usd, priceUsd) {
 }
 export function findPayment(history, micro, seenBefore) {
   return (history || []).find(r => String(r.receivedMicro) === String(micro) && Number.isSafeInteger(r.height) && r.provenance === 'node-verified' && !seenBefore.has(r.txid)) || null;
+}
+
+export function secondPayment(history, micro, seenBefore, paidTxid) {
+  return (history || []).find(r => r.txid !== paidTxid && String(r.receivedMicro) === String(micro) && Number.isSafeInteger(r.height) && r.provenance === 'node-verified' && !seenBefore.has(r.txid)) || null;
 }
 
 async function myAddresses(ctx) {
@@ -47,15 +52,14 @@ export const charge = {
     if (!list.length) { setHTML(box, `<h2>Add a wallet first</h2><p class="muted">Create or import a wallet, or add a public o1… address, to receive payments.</p><a class="btn primary" href="#Wallet">Go to Wallet</a>`); return; }
     setHTML(box, `<form id="cg-form" class="form-stack" novalidate>
       <label class="input-label" for="cg-to">PAY TO</label><select id="cg-to">${list.map(x => `<option value="${esc(x.address)}">${esc(x.label)} · ${esc(x.address.slice(0, 8))}…${esc(x.address.slice(-5))}</option>`).join('')}</select>
-      <label class="input-label" for="cg-amount">AMOUNT</label>
-      <div class="cg-amt"><input id="cg-amount" inputmode="decimal" autocomplete="off" placeholder="0.00"/><div class="cg-unit" role="radiogroup" aria-label="Currency"><button type="button" role="radio" aria-checked="true" data-u="NOID" class="on">NOID</button><button type="button" role="radio" aria-checked="false" data-u="USD">USD</button></div></div>
-      <p class="muted cg-conv" id="cg-conv" aria-live="polite"></p>
-      <label class="input-label" for="cg-label">WHAT FOR (OPTIONAL, SHOWN TO THE BUYER)</label><input id="cg-label" maxlength="60" autocomplete="off" placeholder="Coffee, order #1042…"/>
+      ${amountEntry({ id: 'cg-amount', label: 'Amount', placeholder: '0.00', unit: units('data-u', ['NOID', 'USD'], 'NOID'), subId: 'cg-conv' })}
+      ${noteBox({ id: 'cg-label', label: 'Note (optional, shown to the buyer)', max: 60, placeholder: 'Coffee, order #1042…' })}
       <p class="error" id="cg-error" role="alert"></p>
       <button class="btn primary cg-go" type="submit">Create charge</button></form>`);
     if (!el('cg-form')) return;
     let unit = 'NOID';
-    const conv = async () => { const v = el('cg-amount')?.value.trim(); const n = el('cg-conv'); if (!n) return; if (unit !== 'USD' || !v) { n.textContent = unit === 'USD' ? 'Converted to NOID at the current price when you create the charge.' : ''; return; }
+    const conv = async () => { const v = el('cg-amount')?.value.trim(); const n = el('cg-conv'); if (!n) return; if (!v) { n.textContent = unit === 'USD' ? 'Converted to NOID at the current price when you create the charge.' : ''; return; }
+      if (unit !== 'USD') { const p = lastPrice() || await getPrice().catch(() => null); const x = Number(v.replace(/,/g, '')); n.textContent = p && Number.isFinite(x) && x > 0 ? `≈ $${(x * Number(p.usd)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''; return; }
       const p = lastPrice() || await getPrice().catch(() => null); if (!p) { n.textContent = 'No price right now: charge in NOID instead.'; return; }
       try { n.textContent = `≈ ${formatMicro(usdToMicro(v, p.usd))} NOID at $${Number(p.usd).toFixed(5)}`; } catch { n.textContent = ''; } };
     box.querySelectorAll('[data-u]').forEach(b => b.onclick = () => { unit = b.dataset.u; box.querySelectorAll('[data-u]').forEach(x => { x.classList.toggle('on', x === b); x.setAttribute('aria-checked', String(x === b)); }); conv(); });
@@ -90,7 +94,7 @@ function show(ctx, c) {
     <div class="qr-box cg-qr" id="cg-qr"></div>
     <p class="muted center small">Scan with the Parano1d app. The last digits identify this charge; the buyer pays this exact amount.</p>
     <div class="txs-card"><div class="input-label">TO</div><div class="address-display">${highlight(c.to)}</div></div>
-    <div class="cg-paid" id="cg-paid" hidden></div>
+    <div class="cg-paid" id="cg-paid" hidden></div><div class="cg-extra" id="cg-extra" role="alert" hidden></div>
     <div class="txs-actions"><button class="btn subtle" id="cg-copy-link" type="button">Copy checkout link</button><button class="btn subtle" id="cg-copy-btn" type="button">Copy website button</button><button class="btn subtle" id="cg-new" type="button">New charge</button></div>
     <p class="muted small" id="cg-copied" role="status"></p></div>`);
   try { setHTML(el('cg-qr'), qrSvg(pay)); } catch { setHTML(el('cg-qr'), '<p class="qr-fallback">QR unavailable. Copy the checkout link.</p>'); }
@@ -107,13 +111,15 @@ function show(ctx, c) {
       const h = await apiGet('/api/explorer/address?id=' + c.to);
       if (!el('cg-state') || !el('cg-timer') || !el('cg-paid')) return stop();
       if (h.gateway === 'offline' || h.backup) { el('cg-state').textContent = root.dataset.state === 'paid' ? el('cg-state').textContent : 'Waiting · our node is restarting, checking again shortly'; return; }
-      const p = findPayment(h.history, c.micro, c.seen);
+      const p = c.paid ? (h.history || []).find(r => r.txid === c.paid) || null : findPayment(h.history, c.micro, c.seen);
+      if (p && !c.paid) c.paid = p.txid;
+      const extra = c.paid ? secondPayment(h.history, c.micro, c.seen, c.paid) : null;
+      if (extra && el('cg-extra')) { el('cg-extra').hidden = false; setHTML(el('cg-extra'), `<p class="s2-warn"><b>A second payment of this amount arrived.</b> It isn\u2019t matched to a sale; refund it if it isn\u2019t yours to keep.</p><p class="small"><a class="mono" href="#Explorer/tx/${esc(extra.txid)}">${esc(extra.txid.slice(0, 16))}…</a> · block ${Number(extra.height).toLocaleString()}</p>`); }
       if (p) {
         root.dataset.state = 'paid'; const conf = Number(p.confirmations) || 1;
         el('cg-state').textContent = conf >= 18 ? 'Paid ✓ · final' : `Paid ✓ · ${conf} of 18 confirmations`; el('cg-timer').textContent = '';
         const box = el('cg-paid'); box.hidden = false;
         setHTML(box, `<div class="txs-ok" aria-hidden="true"><svg viewBox="0 0 52 52"><circle cx="26" cy="26" r="23"/><path d="m15 27 7.5 7.5L37.5 19"/></svg></div><p class="center"><b>${esc(formatMicro(c.micro))} NOID received</b> in block ${Number(p.height).toLocaleString()}.</p><p class="center"><a class="btn subtle" href="#Explorer/tx/${esc(p.txid)}">View transaction</a></p>`);
-        if (conf >= 18) stop();
       }
     } catch {}
   };

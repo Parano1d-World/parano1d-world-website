@@ -1,9 +1,9 @@
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { seriesChart, attachCharts, sparkLine, chartRange, onChartRange } from '../core/chart.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { lastPrice, watchPrice } from '../core/price.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { seriesChart, attachCharts, sparkLine, chartRange, onChartRange } from '../core/chart.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { lastPrice, watchPrice } from '../core/price.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const RANGES = [['24h', '24 h'], ['7d', '7 d'], ['30d', '30 d'], ['90d', '90 d'], ['all', 'All']];
 const noid = m => (m == null ? null : Number(BigInt(m)) / 1e6);
@@ -46,11 +46,13 @@ function paint() {
       <strong>${esc(fmt(e.balanceMicro, 0))} <small>NOID</small></strong><span class="muted">${esc(usd(e.balanceMicro))}</span>
       <div class="ex-bar" role="img" aria-label="${pct.toFixed(1)}% of NOID on exchanges"><i style-w="${Math.max(1, Math.round(pct))}"></i></div>
       <div class="ex-meta"><span>${pct.toFixed(1)}% of exchange NOID</span><span class="${ch == null ? '' : BigInt(ch) >= 0n ? 'up' : 'down'}">${esc(signed(ch))} · 24 h</span></div>
-      <div class="ex-meta"><span>In ${esc(fmt(e.inflow24hMicro, 0))}</span><span>Out ${esc(fmt(e.outflow24hMicro, 0))}</span><span>${e.addresses} wallet${e.addresses === 1 ? '' : 's'}</span></div>
+      <div class="ex-meta"><span>In ${esc(fmt(e.inflow24hMicro, 0))}</span><span>Out ${esc(fmt(e.outflow24hMicro, 0))}</span><span>${e.addresses} wallet${e.addresses === 1 ? '' : 's'}</span>${e.lastInflowAt ? `<span>Last deposit seen ${esc(new Date(e.lastInflowAt * 1000).toLocaleDateString())}</span>` : ''}</div>
+      ${e.quietInflow ? `<p class="ex-quiet" role="note">No deposits have reached ${e.addresses === 1 ? 'this wallet' : 'these wallets'} since ${esc(new Date(e.lastInflowAt * 1000).toLocaleDateString())}. ${esc(e.entity)} likely takes deposits at a wallet not identified yet, so this shows only part of its NOID.</p>` : ''}
       ${sparkLine((e.series || []).map(x => noid(x[1])))}</a>`; }).join('')
     : '<p class="muted">No exchange wallet is proven yet. Exchanges are added when a withdrawal or deposit proves one of their wallets.</p>');
   el('ex-cards').querySelectorAll('[style-w]').forEach(i => { i.classList.add('w' + Math.min(100, Math.round(+i.getAttribute('style-w') / 5) * 5)); i.removeAttribute('style-w'); });
-  setHTML(el('ex-note'), `Balances are the sum of each exchange's proven wallets, checked live. Flows count NOID moving into and out of those wallets in the last 24 hours. Updated ${new Date().toLocaleTimeString()}.`);
+  const quiet = d.exchanges.filter(e => e.quietInflow);
+  setHTML(el('ex-note'), `${quiet.length ? `<b>Incomplete:</b> ${quiet.map(e => esc(e.entity)).join(', ')} stopped receiving deposits at ${quiet.length === 1 ? 'its' : 'their'} known wallet${quiet.length === 1 ? '' : 's'}, so the falling line is withdrawals from an old wallet, not necessarily NOID leaving the exchange. A new deposit wallet is added automatically once our node sees the exchange's own depositors paying it. ` : ''}Balances are the sum of each exchange's proven wallets, checked live. Flows count NOID moving into and out of those wallets in the last 24 hours. Updated ${new Date().toLocaleTimeString()}.`);
 }
 async function load() {
   try {

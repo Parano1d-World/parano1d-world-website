@@ -1,16 +1,16 @@
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { formatMicro } from '../core/validation.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { fillAssetMedia, assetMeta } from '../core/assetmeta.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { fmtUnits } from './asset-views.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { artworkOn } from '../core/holdings.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { isOfficial, officialBadge } from '../core/official.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { formatMicro } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { fillAssetMedia, assetMeta } from '../core/assetmeta.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { fmtUnits } from './asset-views.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const noid = m => fmtUnits(m);
 const short = h => (h ? `${h.slice(0, 8)}…${h.slice(-4)}` : '—');
 const hue = h => parseInt(h.slice(0, 6), 16) % 360;
-const tile = (hash, label) => `<div class="nft-art"${artworkOn() ? ` data-meta="${esc(hash)}"` : ''} style-hue="${hue(hash)}"><span class="nft-glyph" aria-hidden="true">${esc(label)}</span></div>`;
+const tile = (hash, label) => `<div class="nft-art"${hash ? ` data-meta="${esc(hash)}"` : ''} style-hue="${hue(hash)}"><span class="nft-glyph" aria-hidden="true">${esc(label)}</span></div>`;
 let sort = 'floor', q = '', seq = 0;
 
 function shell(inner) {
@@ -32,7 +32,7 @@ export function groupCollections(list, names) {
     const lead = ms.find(m => m.name && !/#\s*\d+\s*$/.test(m.name)) || ms[0];
     const floors = ms.filter(m => m.floorMicro !== null).map(m => BigInt(m.floorMicro));
     const open = ms.some(m => m.maximumItems === OPEN);
-    return { id: lead.collectionId, metadataHash: lead.metadataHash, name: lead.name ? (ms.length > 1 ? lead.name.replace(/\s*[#№]\s*\d+\s*$/, '') : lead.name) : null, creator: lead.creator,
+    return { official: isOfficial({ creator: lead.creator }), id: lead.collectionId, metadataHash: lead.metadataHash, name: lead.name ? (ms.length > 1 ? lead.name.replace(/\s*[#№]\s*\d+\s*$/, '') : lead.name) : null, creator: lead.creator,
       issued: ms.reduce((s, m) => s + Number(m.issuedItems), 0), max: open ? null : ms.reduce((s, m) => s + Number(m.maximumItems || 0), 0), open,
       floorMicro: floors.length ? floors.reduce((a, b) => (b < a ? b : a)).toString() : null, listed: ms.reduce((s, m) => s + (m.listed || 0), 0), members: ms, created: Math.max(...ms.map(m => Number(m.createdOrder) || 0)) };
   });
@@ -62,7 +62,7 @@ function grid({ d, groups }) {
    <div class="xp-filters"><label class="visually-hidden" for="nft-q">Filter collections</label><input id="nft-q" value="${esc(q)}" placeholder="Filter by name, collection or creator" autocomplete="off" spellcheck="false"/>
     <div class="xp-seg" role="group" aria-label="Sort">${[['floor', 'Lowest floor'], ['items', 'Most items'], ['new', 'Newest']].map(([k, t]) => `<button class="xp-segbtn${sort === k ? ' on' : ''}" data-sort="${k}" aria-pressed="${sort === k}">${t}</button>`).join('')}</div></div>
    ${list.length ? `<ul class="nft-grid">${list.map(g => `<li><a class="nft-card" href="#Collections/${esc(g.id)}">${tile(g.metadataHash, (g.name || g.id).slice(0, 2).toUpperCase())}
-     <div class="nft-meta"><b class="nft-name">${esc(g.name || 'Collection ' + short(g.id))}</b>
+     <div class="nft-meta"><b class="nft-name">${esc(g.name || 'Collection ' + short(g.id))}${g.official ? officialBadge() : ''}</b>
      <span>${qty(g)}${g.members.length > 1 ? ` · ${g.members.length} series` : ''}</span>
      <span class="nft-floor">${g.floorMicro === null ? 'No floor yet' : 'Floor ' + noid(g.floorMicro) + ' NOID'}</span></div></a></li>`).join('')}</ul>`
     : `<p class="muted">${st.lastPoll ? 'No collections match.' : 'The NFT catalogue is loading. It fills within a minute.'}</p>`}</section>`;
@@ -71,7 +71,7 @@ function grid({ d, groups }) {
 function detail(g) {
   return `<nav class="xp-crumbs" aria-label="Breadcrumb"><a href="#Collections">All NFT collections</a> › <span>${esc(g.name || 'Collection ' + short(g.id))}</span></nav>
   <section class="xp-panel nft-detail"><div class="nft-detail-head">${tile(g.metadataHash, (g.name || g.id).slice(0, 2).toUpperCase())}
-   <div><h2>${esc(g.name || 'Collection ' + short(g.id))}</h2>${provenanceBadge('node-verified')}
+   <div><h2>${esc(g.name || 'Collection ' + short(g.id))}${g.official ? officialBadge() : ''}</h2>${provenanceBadge('node-verified')}
    <div class="xp-stats nft-detail-stats"><article class="xp-stat"><span>FLOOR</span><strong>${g.floorMicro === null ? '—' : noid(g.floorMicro)}</strong><small>${g.floorMicro === null ? 'No live listing' : 'NOID, lowest live ask'}</small></article>
     <article class="xp-stat"><span>ITEMS</span><strong>${g.issued.toLocaleString()}</strong><small>${g.open ? 'Open edition' : g.max ? 'of ' + g.max.toLocaleString() + ' max' : 'Minted'}</small></article></div>
    <dl class="xp-kv"><dt>Creator key</dt><dd class="mono">${esc(short(g.creator))}</dd><dt>Live listings</dt><dd>${g.listed}</dd></dl></div></div></section>

@@ -3,22 +3,24 @@ export const LEGACY = Object.freeze({ 'Wallet Setup': 'Wallet', Trade: 'Swap', C
 export const ICONS = Object.freeze({ Home: '⌂', Wallet: '◉', Receive: '↙', Charge: '⌗', Gift: '⎔', Send: '↗', Assets: '◇', Activity: '◷', Explorer: '⬡', Contacts: '♧', Swap: '⇄', NFTs: '✧', Collections: '▦', Market: '⬚', Stores: '⌂', Receipts: '✓', Chat: '▤', Mining: '⛏', Shop: '◫', Ecosystem: '✺', Settings: '⚙', Security: '◈' });
 export const WORLD_ICON = Object.freeze({ Home: 'home', Wallet: 'dome', Send: 'send', Receive: 'receive', Charge: 'receive', Gift: 'receive', Assets: 'nfts', Activity: 'receipts', Explorer: 'node', Contacts: 'squad', Swap: 'alliance', NFTs: 'nfts', Collections: 'nfts', Market: 'nfts', Stores: 'nfts', Receipts: 'receipts', Chat: 'comms', Mining: 'mining', Shop: 'nfts', Ecosystem: 'ecosystem', Settings: 'more', Security: 'privacy', Trade: 'alliance', Network: 'network', Markets: 'alliance', More: 'support', Play: 'games' });
 export const BOTTOM = ['Home', 'Send', 'Receive', 'Assets'];
+import { commerceOn, COMMERCE_ROUTES } from './flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
+const OFF = commerceOn() ? [] : COMMERCE_ROUTES;
 export const NAV = Object.freeze([
   { route: 'Home' },
-  { group: 'Wallet', icon: '◉', items: ['Wallet', 'Send', 'Receive', 'Charge', 'Gift', 'Assets', 'NFTs', 'Activity', 'Receipts', 'Contacts'] },
-  { route: 'Swap' },
-  { route: 'Collections' },
-  { route: 'Market' },
-  { route: 'Stores' },
+  { group: 'Wallet', icon: '◉', items: ['Wallet', 'Send', 'Receive', 'Activity', 'Contacts', 'Gift', 'Charge', 'NFTs', 'Assets', 'Receipts'] },
   { route: 'Explorer' },
-  { route: 'Mining' },
-  { route: 'Shop' },
+  { route: 'Swap' },
+  { route: 'Market' },
   { route: 'Chat' },
+  { route: 'Mining' },
+  { route: 'Collections' },
+  { route: 'Stores' },
+  { route: 'Shop' },
   { route: 'Ecosystem' },
-  { route: 'Settings' },
   { route: 'Security' },
-]);
-export const NAV_LABEL = Object.freeze({ Charge: 'Get paid', Gift: 'Gift cards', Wallet: 'Overview', Swap: 'Markets', NFTs: 'NFT gallery', Collections: 'NFT collections', Market: 'NFT marketplace', Stores: 'Stores', Receipts: 'Verify receipt' });
+  { route: 'Settings' },
+].filter(n => !OFF.includes(n.route)));
+export const NAV_LABEL = Object.freeze({ Charge: 'Get Paid', Gift: 'Gift Cards', Wallet: 'Overview', Swap: 'Markets', NFTs: 'NFT Gallery', Collections: 'NFT Collections', Market: 'NFT Marketplace', Stores: 'Stores', Receipts: 'Verify Receipt' });
 export const groupOf = route => NAV.find(n => n.items?.includes(route))?.group ?? null;
 export const HIDDEN = ['GameConnect', 'GamePay', 'ExtensionLink', 'Checkout', 'Claim', 'Order', 'Paper'];
 
@@ -29,7 +31,7 @@ export function parseRoute(hash) {
   const [head, ...rest] = path.split('/');
   let name = LEGACY[head] || head;
   if (HIDDEN.includes(name)) return { name, params: [], query: query.slice(0, name === 'Claim' ? 1200 : 600) };
-  if (!ROUTES.includes(name)) return { name: 'Home', params: [] };
+  if (!ROUTES.includes(name) || OFF.includes(name)) return { name: 'Home', params: [] };
   if (name === 'Send' && query) return { name, params: [], query: query.slice(0, 300) };
   if (name === 'Stores') {
     const [a, b, c] = rest;
@@ -41,7 +43,7 @@ export function parseRoute(hash) {
     : name === 'Receipts' && /^[a-f0-9]{64}$/.test(rest[0] || '') ? [rest[0]]
     : name === 'NFTs' && /^[a-f0-9]{64}$/.test(rest[0] || '') ? (/^\d{1,20}$/.test(rest[1] || '') ? [rest[0], rest[1]] : [rest[0]])
     : (name === 'Swap' || name === 'Collections') && /^[a-f0-9]{64}$/.test(rest[0] || '') ? [rest[0]]
-    : name === 'Settings' && ['Wallet', 'Chat', 'NFTs', 'Network', 'Appearance', 'About', 'Avatar', 'AvatarEdit'].includes(rest[0]) ? [rest[0]]
+    : name === 'Settings' && ['Wallet', 'Chat', 'NFTs', 'Network', 'Appearance', 'Menu', 'About', 'Avatar', 'AvatarEdit'].includes(rest[0]) ? [rest[0]]
     : name === 'Shop' && ['gift', 'orders', 'cart'].includes(rest[0]) ? [rest[0]]
     : name === 'Market' && rest[0] === 'mine' ? ['mine'] : name === 'Market' && rest[0] === 'c' && /^[a-f0-9]{64}$/.test(rest[1] || '') ? ['c', rest[1]]
     : name === 'Mining' && rest[0] === 'pair' && /^[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}-?[A-Za-z0-9]{4}$/.test(rest[1] || '') ? ['pair', rest[1]] : [];

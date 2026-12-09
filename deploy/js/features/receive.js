@@ -1,8 +1,8 @@
-import { copyText } from '../core/clipboard.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { heading, panel, esc, el, split, sideCard, checkList } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { modal } from '../core/ui.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { editAddress } from './shared.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { copyText } from '../core/clipboard.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { heading, panel, esc, el, split, sideCard, checkList } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { modal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { editAddress } from './shared.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 export function qrSvg(text) {
   const q = new window.LocalQRCode(0, window.LocalQRErrorLevel.M); q.addData(text); q.make();
@@ -15,8 +15,8 @@ export function showReceive(address) {
   try { setHTML(el('qr-modal'), qrSvg(address)); } catch { setHTML(el('qr-modal'), '<p class="qr-fallback">QR unavailable. Copy the address text below.</p>'); }
   el('copy-address-m').onclick = async () => { try { await copyText(address); el('copy-status-m').textContent = 'Copied.'; } catch { el('copy-status-m').textContent = 'Your browser blocked copying. Select the address above manually.'; } };
 }
-import * as V from '../core/vault.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { listAccounts } from '../core/accounts.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { listAccounts } from '../core/accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
 const ROLE = { main: 'Main', game: 'Gaming', mining: 'Mining', other: 'Wallet' };
 async function receiveChoices(ctx) {
   const out = [];

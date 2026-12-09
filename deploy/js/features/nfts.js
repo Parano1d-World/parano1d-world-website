@@ -1,10 +1,10 @@
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { modal } from '../core/ui.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import * as V from '../core/vault.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { cachedHoldings, refreshHoldings, collectionsOf, listedOf, inventoryLine, artworkOn } from '../core/holdings.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { hasConsent, requestConsent } from './consent.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { art, nameSpan, gridChoice, nftList, paint, shortId, fmtFloor, forSaleSection, fmtUnits } from './asset-views.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { modal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { cachedHoldings, refreshHoldings, collectionsOf, listedOf, inventoryLine, artworkOn } from '../core/holdings.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { hasConsent, requestConsent } from './consent.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { art, nameSpan, gridChoice, nftList, paint, shortId, fmtFloor, forSaleSection, fmtUnits } from './asset-views.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const KEY = 'parano1d_gallery_layout_v1';
 const prefs = () => { let p = {}; try { p = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {  } return { grid: p.grid !== false, columns: [2, 3, 4, 5, 6].includes(p.columns) ? p.columns : 4 }; };
@@ -68,7 +68,7 @@ async function draw(ctx) {
     else setHTML(body, await detailHtml(ctx, v, x));
     if (my !== seq) return;
     el('ga-full') && (el('ga-full').onclick = () => fullScreen(body)); el('ga-full2') && (el('ga-full2').onclick = () => fullScreen(body));
-    el('ga-send') && (el('ga-send').onclick = async () => { const w = (await V.wallets()).find(z => z.addresses?.[0]?.address === addr); if (!w) return; const { assetSendSheet } = await import('./assets.js?v=20261122b-v252-cd9f3263c-4c2e42335e'); assetSendSheet(ctx, w, { sendNft: x.collectionId, serial: String(x.serial) }); });
+    el('ga-send') && (el('ga-send').onclick = async () => { const w = (await V.wallets()).find(z => z.addresses?.[0]?.address === addr); if (!w) return; const { assetSendSheet } = await import('./assets.js?v=20261122b-v252-cacc9602f-0338806c3f'); assetSendSheet(ctx, w, { sendNft: x.collectionId, serial: String(x.serial) }); });
   } else {
     setHTML(body, header(ctx, v, Boolean(cid), coll) + `<div id="ga-list">${cid ? (coll ? itemsHtml(v, coll) : empty(v, true)) : collectionsHtml(v)}</div>`);
     bindTools(ctx, body);

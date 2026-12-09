@@ -1,10 +1,10 @@
-import { peerAvatarHTML } from '../core/avatar.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { heading, panel, esc, el, split, sideCard, checkList } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { isPublicAddress, normalizeAddress, looksLikeSecret } from '../core/validation.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { KEYS, load, save } from '../core/store.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { readInvitation, INVITATION_INVALID } from '../core/courier.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { peerAvatarHTML } from '../core/avatar.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { heading, panel, esc, el, split, sideCard, checkList } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { isPublicAddress, normalizeAddress, looksLikeSecret } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { KEYS, load, save } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { readInvitation, INVITATION_INVALID } from '../core/courier.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const MAX = 300, MAX_EXTRA = 8, HEX64 = /^[0-9a-f]{64}$/;
 const clean = (s, n = 60) => String(s ?? '').replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, n);
@@ -41,7 +41,7 @@ function row(c, i, n) {
   c.extra ||= [];
   return `<li class="ct-row${c.favorite ? ' fav' : ''}"><button class="ct-fav" data-fav="${i}" aria-pressed="${c.favorite}" aria-label="${c.favorite ? 'Remove from' : 'Add to'} favorites: ${esc(c.name)}">${star(c.favorite)}</button>
    <div class="ct-avatar av-host" aria-hidden="true">${peerAvatarHTML(c.chatId, c.name, 38)}</div>
-   <div class="ct-main"><b>${esc(c.name)}</b>${c.chatId ? '<span class="ct-kind chat">Chat contact · signed invitation</span>' : '<span class="ct-kind">Address</span>'}<small class="mono">${esc(short(c.address))}${c.extra.length ? ` · +${c.extra.length} more address${c.extra.length > 1 ? 'es' : ''}` : ''}</small>${c.note ? `<small>${esc(c.note)}</small>` : ''}</div>
+   <div class="ct-main"><b><span translate="no">${esc(c.name)}</span></b>${c.chatId ? '<span class="ct-kind chat">Chat contact · signed invitation</span>' : '<span class="ct-kind">Address</span>'}<small class="mono">${esc(short(c.address))}${c.extra.length ? ` · +${c.extra.length} more address${c.extra.length > 1 ? 'es' : ''}` : ''}</small>${c.note ? `<small>${esc(c.note)}</small>` : ''}</div>
    <div class="ct-actions"><button class="mini" data-use="${i}">Pay</button><button class="mini" data-edit="${i}">Edit</button>
     <button class="mini" data-up="${i}" aria-label="Move ${esc(c.name)} up"${i === 0 ? ' disabled' : ''}>↑</button><button class="mini" data-down="${i}" aria-label="Move ${esc(c.name)} down"${i === n - 1 ? ' disabled' : ''}>↓</button></div></li>`;
 }
@@ -66,7 +66,7 @@ function payPick(ctx, c) {
 }
 function edit(ctx, i) {
   const c = contacts[i];
-  modal(`<div class="eyebrow">CONTACT</div><h2>Edit ${esc(c.name)}</h2>
+  modal(`<div class="eyebrow">CONTACT</div><h2>Edit <span translate="no">${esc(c.name)}</span></h2>
    <label class="input-label" for="ce-name">NAME</label><input id="ce-name" maxlength="60" value="${esc(c.name)}" autocomplete="off"/>
    <label class="input-label" for="ce-note">NOTE (ONLY ON THIS DEVICE)</label><input id="ce-note" maxlength="120" value="${esc(c.note)}" autocomplete="off"/>
    <label class="check-row"><input type="checkbox" id="ce-fav"${c.favorite ? ' checked' : ''}/> Favorite</label>
@@ -109,21 +109,37 @@ export function addContact(ctx, onDone = () => list(ctx), tab = 'invite') {
   const sw = m => { mode = m; el('ca-inv').hidden = m !== 'invite'; el('ca-addr').hidden = m === 'invite'; for (const [b, on] of [[el('ca-t-inv'), m === 'invite'], [el('ca-t-addr'), m !== 'invite']]) { b.classList.toggle('active', on); b.setAttribute('aria-selected', String(on)); } };
   el('ca-t-inv').onclick = () => sw('invite'); el('ca-t-addr').onclick = () => sw('addr');
   el('ca-invite').oninput = async () => { card = null; el('contact-error').textContent = ''; const v = el('ca-invite').value; if (!v.trim()) { setHTML(el('ca-preview'), ''); return; }
-    try { card = await parseInvitation(v); setHTML(el('ca-preview'), `<div class="ct-preview"><b>${esc(card.name)}</b><small class="mono">${esc(card.address)}</small><span class="ct-kind chat">Signature checked</span><small class="muted">Confirm this is really ${esc(card.name)} another way (call or meet) before paying.</small></div>`); }
+    try { card = await parseInvitation(v); if (el('ca-invite')?.value !== v) return; confirmInvite(card, el('ca-fav').checked); }
     catch (e) { setHTML(el('ca-preview'), ''); el('contact-error').textContent = e.message; } };
   el('save-contact').onclick = async () => {
     const err = el('contact-error'); err.textContent = ''; let entry;
     if (mode === 'invite') { try { card = card || await parseInvitation(el('ca-invite').value); } catch (e) { err.textContent = e.message; return; } entry = { ...card }; }
     else { const name = clean(el('contact-name').value), a = el('contact-address').value.trim(); if (looksLikeSecret(a) || looksLikeSecret(name)) { el('contact-address').value = ''; err.textContent = 'That looks like a secret key. It was cleared.'; return; }
       if (!name || !isPublicAddress(a)) { err.textContent = 'Enter a name and an o1… address.'; return; } entry = { name, address: normalizeAddress(a), chatId: null, verified: false }; }
-    if (entry.chatId) { const same = contacts.find(c => c.chatId === entry.chatId); if (same && (same.address !== entry.address || (same.boxKey && same.boxKey !== entry.boxKey))) { err.textContent = KEY_CHANGED; return; } }
-    const dup = contacts.findIndex(c => c.address === entry.address || (entry.chatId && c.chatId === entry.chatId));
-    if (dup >= 0 && !(entry.chatId && !contacts[dup].chatId)) { err.textContent = `Already saved as ${contacts[dup].name}.`; return; }
-    if (dup < 0 && contacts.length >= MAX) { err.textContent = 'Contacts are full (300).'; return; }
-    const full = { note: '', added: Date.now(), order: contacts.length, boxKey: null, invitation: null, ...entry, favorite: el('ca-fav').checked };
-    if (dup >= 0) contacts[dup] = { ...contacts[dup], ...full, name: contacts[dup].name, favorite: contacts[dup].favorite || full.favorite }; else contacts.push(full);
-    sortContacts(contacts); persist(); closeModal(); onDone();
+    const bad = commit(entry, el('ca-fav').checked); if (bad) { err.textContent = bad; return; }
+    closeModal(); onDone();
   };
+  function commit(entry, favorite) {
+    if (entry.chatId) { const same = contacts.find(c => c.chatId === entry.chatId); if (same && (same.address !== entry.address || (same.boxKey && same.boxKey !== entry.boxKey))) return KEY_CHANGED; }
+    const dup = contacts.findIndex(c => c.address === entry.address || (entry.chatId && c.chatId === entry.chatId));
+    if (dup >= 0 && !(entry.chatId && !contacts[dup].chatId)) return `Already saved as ${contacts[dup].name}.`;
+    if (dup < 0 && contacts.length >= MAX) return 'Contacts are full (300).';
+    const full = { note: '', added: Date.now(), order: contacts.length, boxKey: null, invitation: null, ...entry, favorite };
+    if (dup >= 0) contacts[dup] = { ...contacts[dup], ...full, name: contacts[dup].name, favorite: contacts[dup].favorite || full.favorite }; else contacts.push(full);
+    sortContacts(contacts); persist(); return null;
+  }
+  function confirmInvite(c, favorite) {
+    const short = c.address.slice(0, 10) + '…' + c.address.slice(-8);
+    modal(`<div class="ct-confirm ct-preview"><div class="ct-av" aria-hidden="true">${esc((c.name.trim()[0] || '?').toUpperCase())}</div><h2><span translate="no">${esc(c.name)}</span></h2>
+      <p class="ct-ok"><span class="ct-kind chat">Signed invitation checked</span></p><p class="mono muted">${esc(short)}</p>
+      <p class="muted small">Make sure this is really <span translate="no">${esc(c.name)}</span> another way (call or meet) before paying.</p>
+      <p class="error" id="contact-error" role="alert"></p>
+      <button class="btn primary ct-add" id="save-contact">Add <span translate="no">${esc(c.name)}</span></button><button class="btn subtle" id="ct-cancel">Cancel</button>
+      <details class="ct-more"><summary>Details</summary><small class="input-label">ADDRESS</small><p class="mono small">${esc(c.address)}</p>${c.chatId ? `<small class="input-label">CHAT IDENTITY</small><p class="mono small">${esc(c.chatId)}</p>` : ''}</details></div>`, { label: 'Add ' + c.name });
+    el('save-contact').onclick = () => { const bad = commit({ ...c }, favorite); if (bad) { el('contact-error').textContent = bad; return; } closeModal(); onDone(); };
+    el('ct-cancel').onclick = () => addContact(ctx, onDone, 'invite');
+    el('save-contact').focus({ preventScroll: true });
+  }
 }
 function exportContacts() {
   const blob = new Blob([JSON.stringify({ kind: 'parano1d-address-book', version: 2, contacts: contacts.map(({ name, address, favorite, note, chatId, invitation }) => ({ name, address, favorite, note, chatId, invitation })) }, null, 2)], { type: 'application/json' });

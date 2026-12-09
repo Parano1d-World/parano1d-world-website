@@ -1,19 +1,20 @@
-import { unavailable, modal, closeModal } from '../core/ui.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import * as V from '../core/vault.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { isPublicAddress, normalizeAddress, looksLikeSecret, parseNoidAmount, formatMicro } from '../core/validation.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { reviewPayment, reviewDigest, approvalOk } from './payment-review.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { planNative, authorizeAndSubmit } from './wallet-send.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { isParanoid } from '../core/theme.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { heading, panel, esc, el, ext } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { normalizeBalance } from '../data/chain-reader.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { KEYS, load, save } from '../core/store.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { editAddress, maskAddr } from './shared.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { requestConsent, hasConsent } from './consent.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { cachedHoldings, refreshHoldings, tokensOf, collectionsOf, listedOf, inventoryLine, artworkOn, setArtwork } from '../core/holdings.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { art, nameSpan, gridChoice, nftList, collectionRow, paint, shortId, forSaleSection } from './asset-views.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { unavailable, modal, closeModal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { isPublicAddress, normalizeAddress, looksLikeSecret, parseNoidAmount, formatMicro } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { reviewPayment, reviewDigest, approvalOk } from './payment-review.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { planNative, authorizeAndSubmit } from './wallet-send.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { isParanoid } from '../core/theme.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { heading, panel, esc, el, ext } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { normalizeBalance } from '../data/chain-reader.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { localVerifyOn, verifyHoldingsLocally, holdingsAgree, NOT_VERIFIED_HERE } from '../core/local-verifier.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { KEYS, load, save } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { editAddress, maskAddr } from './shared.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { requestConsent, hasConsent } from './consent.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { cachedHoldings, refreshHoldings, tokensOf, collectionsOf, listedOf, inventoryLine, artworkOn, setArtwork } from '../core/holdings.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { art, nameSpan, gridChoice, nftList, collectionRow, paint, shortId, forSaleSection } from './asset-views.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const DEFAULTS = { tokensHidden: false, nftsHidden: false, grid: false, columns: 2 };
 function prefs() { const p = { ...DEFAULTS, ...(load(KEYS.assetPrefs, {}) || {}) }; if (![2, 3, 4].includes(p.columns)) p.columns = 2; return p; }
@@ -44,7 +45,7 @@ export function assetSendSheet(ctx, w, d) {
     const rAmount = token ? fmtM(units) : '#' + d.serial, rUnit = token ? 'tokens' : 'NFT', rFee = formatMicro(plan.fee) + ' NOID', rTotal = formatMicro(plan.fee) + ' NOID fee';
     const ok = await reviewPayment({ title: token ? 'Send tokens' : 'Send NFT', to, amount: rAmount, unit: rUnit, fee: rFee, total: rTotal, extra: [['From', `${w.nickname} · ${owner.slice(0, 6)}…${owner.slice(-4)}`]], action: 'Sign & send' });
     if (!approvalOk(ok, { to, amount: rAmount, digest: await reviewDigest({ to, amount: rAmount, unit: rUnit, fee: rFee, total: rTotal }) })) return;
-    const r = await authorizeAndSubmit({ walletId: w.id, owner, to, units: token ? units : '1', plan, kind: token ? 'token' : 'nft', label });
+    const r = await authorizeAndSubmit({ walletId: w.id, owner, to, units: token ? units : '1', plan, kind: token ? 'token' : 'nft', label, noidOut: 0, home: true });
     if (r.ok) setTimeout(() => refreshHoldings(owner).then(() => drawHoldings(ctx)).catch(() => {}), 4000);
   };
 }
@@ -84,6 +85,11 @@ export async function loadHoldings(ctx) {
   try { await refreshHoldings(addr); if (ctx.current() === 'Assets' && ctx.state.address === addr) drawHoldings(ctx); }
   catch (e) { const s2 = el('holdings-status'); if (s2) s2.textContent = (cachedHoldings(addr) ? inventoryLine(cachedHoldings(addr)) + ' · ' : '') + 'Refresh failed: ' + e.message; }
   finally { const r2 = el('holdings-refresh'); r2?.classList.remove('spinning'); r2?.removeAttribute('aria-busy'); }
+  if (localVerifyOn()) verifyHoldingsLocally(addr).then(local => {
+    if (ctx.current() !== 'Assets' || ctx.state.address !== addr) return; const s3 = el('holdings-status'), v = cachedHoldings(addr); if (!s3 || !v) return;
+    s3.textContent = holdingsAgree(v, local) ? `Tokens and NFTs verified on this computer · block ${local.height.toLocaleString('en-US')}`
+      : `${NOT_VERIFIED_HERE} · this computer's check at block ${local.height.toLocaleString('en-US')} differs, so the node's records are shown`;
+  }, () => {});
 }
 let lastBalance = null;
 
@@ -93,7 +99,7 @@ function balanceHtml(ctx, r, b) {
 export async function loadBalance(ctx, { silent = false } = {}) {
   const status = el('asset-status'), box = el('public-balance'); if (!status || !box) return;
   if (!ctx.state.address) { unavailable(status, 'Add a public address first.', 'Add address', () => editAddress(ctx)); if (!silent) editAddress(ctx); return; }
-  if (!silent && !(await requestConsent())) return unavailable(status, 'Lookup not allowed. Nothing was sent.', 'Allow lookup', () => loadBalance(ctx));
+  if (!silent && !(await requestConsent({ balance: true }))) return unavailable(status, 'Lookup not allowed. Nothing was sent.', 'Allow lookup', () => loadBalance(ctx));
   if (silent && !hasConsent()) return;
   status.textContent = 'Loading…';
   try {

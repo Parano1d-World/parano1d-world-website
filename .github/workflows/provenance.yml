@@ -1,0 +1,27 @@
+# Signed build provenance for the published site (free on public repositories).
+# On every push to main, GitHub packs deploy/ exactly as committed and signs a provenance statement for it with
+# its own key (Sigstore). Anyone can check it: gh attestation verify site-deploy.tar --repo Parano1d-World/parano1d-world-website
+name: Provenance
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+jobs:
+  attest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pack the published site and its fingerprints
+        run: |
+          tar --sort=name --mtime='2026-01-01 00:00Z' --owner=0 --group=0 --numeric-owner -cf site-deploy.tar deploy GITHUB-SOURCE-MANIFEST.json DOWNLOAD-SHA256SUMS.txt
+          sha256sum site-deploy.tar
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: site-deploy.tar
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site-deploy
+          path: site-deploy.tar

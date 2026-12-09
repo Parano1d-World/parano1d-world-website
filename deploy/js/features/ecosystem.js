@@ -1,8 +1,8 @@
-import { heading, panel, esc, el, ext } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { apiGet, PARANOID_BLOCKED } from '../core/api.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { isParanoid } from '../core/theme.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { ASSET_V } from '../core/version.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { heading, panel, esc, el, ext } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { apiGet, PARANOID_BLOCKED } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { isParanoid } from '../core/theme.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { ASSET_V } from '../core/version.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 export const OFFICIAL = Object.freeze([
   ['Parano1d', 'https://parano1d.org/', 'The protocol, node releases and project news.'],
@@ -11,7 +11,8 @@ export const OFFICIAL = Object.freeze([
   ['NO ONE', 'https://noone.parano1d.org/', 'Third-party game.'],
 ]);
 const OURS = `<div class="links-grid eco-grid eco-logos"><a class="link-card eco-logo-card" href="#Mining" aria-label="Parano1d World Mining"><img src="/brand/mining-wordmark.webp" alt="Parano1d World Mining" loading="lazy"/></a>
-  <a class="link-card eco-logo-card" href="#Home" aria-label="Parano1d World"><img src="/parano1d-world-logo.png?v=${ASSET_V}" alt="Parano1d World" loading="lazy"/></a></div>`;
+  <a class="link-card eco-logo-card" href="#Home" aria-label="Parano1d World"><img src="/parano1d-world-logo.png?v=${ASSET_V}" alt="Parano1d World" loading="lazy"/></a>
+  <a class="link-card eco-logo-card eco-text-card" href="https://github.com/Parano1d-World" target="_blank" rel="noopener noreferrer"><b>Source code on GitHub</b><small>github.com/Parano1d-World</small></a></div>`;
 const PROJECT = [['parano1d', 'Parano1d', 'parano1d.org', 'The protocol, node releases and project news.'], ['docs', 'Documentation', 'docs.parano1d.org', 'Wallet, node, mining and protocol guides.'], ['lab', 'Lab', 'lab.parano1d.org', 'Research and experiments from the Parano1d team.'],
   ['web', 'Web Wallet', 'web.parano1d.org', 'The official Parano1d web wallet.', 'https://web.parano1d.org/'],
   ['android', 'Paramo1d for Android', 'github.com/ignotusnemo/paramo1d', 'The official Android app, v1.0.0 (ARM64).', 'https://github.com/ignotusnemo/paramo1d/releases/tag/v1.0.0'],

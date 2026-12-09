@@ -1,4 +1,4 @@
-import { TOWER_TO_FLAT, FLAT_TO_TOWER, ROUND_CONSTANTS, MDS_FULL, MDS_PARTIAL } from './poseidon2b-tables.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { TOWER_TO_FLAT, FLAT_TO_TOWER, ROUND_CONSTANTS, MDS_FULL, MDS_PARTIAL } from './poseidon2b-tables.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const M128 = (1n << 128n) - 1n, M64 = (1n << 64n) - 1n;
 const F_ROUNDS = 8, P_ROUNDS = 58, N_ROUNDS = F_ROUNDS + P_ROUNDS;

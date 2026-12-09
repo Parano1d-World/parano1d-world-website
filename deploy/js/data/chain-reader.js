@@ -1,4 +1,4 @@
-import { formatMicro } from '../core/validation.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { formatMicro } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const BAL_KEYS = ['balance_micronoid', 'confirmed_balance_micronoid', 'balance_micro', 'balance_micro_noid', 'balance_microNoid', 'total_micronoid', 'confirmed_micronoid'];
 const HEIGHT_KEYS = ['height', 'block_height', 'blockHeight', 'tip_height'];

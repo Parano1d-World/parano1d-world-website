@@ -5,7 +5,7 @@ export const CAPABILITIES = Object.freeze({
   receiveQr:      gate(true,  'QR is generated on this device.', 'P0', []),
   explorerRead:   gate(true,  'Balance, receipts and activity from our own node after your consent; NOID Scan is a labelled backup when our node is unreachable.', 'P2-interim', []),
   nodeExplorer:   gate(true,  'Blocks, transactions and balances from the operator\'s own Parano1d node when it is connected; explorer data otherwise, always labelled.', 'P2', []),
-  walletCreate:   gate(true,  'Creates a 256-bit master key on this device in the official NOID format; addresses match the official wallets on 16 known-answer vectors. Encrypted with your device password (PBKDF2-SHA256 600k + AES-256-GCM); a 4- or 6-digit PIN confirms actions.', 'P1', []),
+  walletCreate:   gate(true,  'Creates a 256-bit master key on this device in the official NOID format; addresses match the official wallets on 16 known-answer vectors. Encrypted with your device password (Argon2id + AES-256-GCM); a 4- or 6-digit PIN confirms actions.', 'P1', []),
   walletRestore:  gate(true,  'Restores from the 64-character master key (official backup format) or from an encrypted backup file. The Key ID is shown so you can check it.', 'P1', []),
   signAndSend:    gate(true,  'Send NOID, tokens and NFTs from a wallet on this device: planned with our node, signed in this browser after your PIN (the key never leaves it), then submitted and checked until confirmed.', 'P2', []),
   swapExecute:    gate(false, 'Trading happens on Noidium. Markets here show live prices and price-impact estimates from our node.', 'P3',

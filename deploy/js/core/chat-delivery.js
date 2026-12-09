@@ -1,4 +1,4 @@
-import { isParanoid } from './theme.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { isParanoid } from './theme.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const KEY = 'p1w_chat_online_v1', SETUP = 'p1w_chat_setup_v1';
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } };

@@ -1,4 +1,4 @@
-import { DASHBOARD } from './local-ports.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { DASHBOARD } from './local-ports.js?v=20261122b-v252-cacc9602f-0338806c3f';
 const policy = globalThis.trustedTypes?.createPolicy ? globalThis.trustedTypes.createPolicy('parano1d-html', { createHTML: s => s }) : null;
 const BAD_TAGS = new Set(['SCRIPT', 'IFRAME', 'FRAME', 'OBJECT', 'EMBED', 'BASE', 'META', 'LINK', 'STYLE', 'TEMPLATE', 'NOSCRIPT']);
 const URL_ATTRS = new Set(['href', 'src', 'action', 'xlink:href', 'poster', 'background']);

@@ -1,7 +1,7 @@
-import { esc } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { svgIcon } from '../core/icons.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { isPublicAddress, normalizeAddress } from '../core/validation.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { listAccounts } from '../core/accounts.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { esc } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { svgIcon } from '../core/icons.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { isPublicAddress, normalizeAddress } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { listAccounts } from '../core/accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const isGpu = mode => /^gpu/.test(mode || '');
 const modeShort = mode => (mode ? (isGpu(mode) ? 'GPU' : 'CPU') : '—');

@@ -1,10 +1,10 @@
-import { esc, el, ext } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { ASSET_V } from '../core/version.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { listAccounts, addAccount, shortAddr } from '../core/accounts.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { gameOriginFor, parseRequest, returnUrl } from '../core/game-link.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import * as V from '../core/vault.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { unlockForm, bindUnlock, confirmWithPin, walletFlow } from './vault-ui.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { esc, el, ext } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { ASSET_V } from '../core/version.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { listAccounts, addAccount, shortAddr } from '../core/accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { gameOriginFor, parseRequest, returnUrl } from '../core/game-link.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { unlockForm, bindUnlock, confirmWithPin, walletFlow } from './vault-ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 const ROLE_LABEL = { main: 'Main', game: 'Game wallet', mining: 'Mining wallet', other: 'Wallet' };
 let chosen = null;

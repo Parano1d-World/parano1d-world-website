@@ -1,7 +1,7 @@
-import { esc } from '../core/dom.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { KEYS, load, save } from '../core/store.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { isPublicAddress, normalizeAddress, looksLikeSecret } from '../core/validation.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
-import { listAccounts } from '../core/accounts.js?v=20261122b-v252-cd9f3263c-4c2e42335e';
+import { esc } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { KEYS, load, save } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { isPublicAddress, normalizeAddress, looksLikeSecret } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { listAccounts } from '../core/accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
 
 export const MAX_CLAIMS = 50;
 const short = (h, a = 10, b = 6) => (h && h.length > a + b + 1 ? `${h.slice(0, a)}…${h.slice(-b)}` : h || '—');
@@ -23,6 +23,9 @@ const pct = v => (Number.isFinite(v) ? `${v < 0.01 && v > 0 ? '<0.01' : v.toFixe
 const addrLink = (a, text) => `<a class="xp-link mono" href="#Explorer/address/${esc(a)}">${esc(text ?? short(a))}</a>`;
 
 export const TARGET_SECONDS = 30;
+function lastDep(d) { if (!d || !Number.isFinite(d.ts)) return '<span class="muted">None seen in our index</span>';
+  const when = new Date(d.ts * 1000).toLocaleDateString(), old = Date.now() / 1000 - d.ts > 7 * 86400;
+  return old ? `${esc(when)} <span class="xp-tag">No deposits since then: this may be an old address</span>` : esc(when); }
 export function lockBox({ lockedMicro, unlockHeight, balanceMicro = null, tip = null }) {
   if (!unlockHeight) return '';
   const left = Number.isFinite(tip) ? Math.max(0, unlockHeight - tip) : null, days = left === null ? null : left * TARGET_SECONDS / 86400;
@@ -136,8 +139,8 @@ export function entityDetail(e, tip = null) {
      .map(([k, v, s]) => `<article class="xp-stat"><span>${k}</span><strong>${v}</strong><small>${s}</small></article>`).join('')}</div>
    ${e.unlockHeight ? lockBox({ lockedMicro: e.lockedMicro, unlockHeight: e.unlockHeight, balanceMicro: total, tip }) : ''}
    <h3 class="xp-sub">Balance history</h3><div id="xp-entchart">${e.history?.length >= 2 ? '' : '<p class="muted">Collecting: this balance is recorded every 10 minutes, so the graph fills in over the next hours.</p>'}</div></section>
-  <section class="xp-panel"><div class="xp-panel-head"><h2>Addresses</h2><span class="fine-label">LIVE</span></div><div class="xp-tablewrap"><table class="xp-table"><thead><tr><th>Address</th><th>Role</th><th class="num">Balance</th></tr></thead><tbody>
-   ${e.addresses.map(a => `<tr><td>${addrLink(a.address, short(a.address, 12, 6))}</td><td>${esc(a.label?.role || '—')}${a.unlockHeight ? `<span class="xp-tag lock">Locked until #${Number(a.unlockHeight).toLocaleString('en-US')}</span>` : ''}</td><td class="num">${fmt(a.balanceMicro)}</td></tr>`).join('')}</tbody></table></div></section>
+  <section class="xp-panel"><div class="xp-panel-head"><h2>Addresses</h2><span class="fine-label">LIVE</span></div><div class="xp-tablewrap"><table class="xp-table"><thead><tr><th>Address</th><th>Role</th>${e.kind === 'exchange' ? '<th>Last deposit seen</th>' : ''}<th class="num">Balance</th></tr></thead><tbody>
+   ${e.addresses.map(a => `<tr><td>${addrLink(a.address, short(a.address, 12, 6))}</td><td>${esc(a.label?.role || '—')}${a.unlockHeight ? `<span class="xp-tag lock">Locked until #${Number(a.unlockHeight).toLocaleString('en-US')}</span>` : ''}</td>${e.kind === 'exchange' ? `<td>${lastDep(a.lastDeposit)}</td>` : ''}<td class="num">${fmt(a.balanceMicro)}</td></tr>`).join('')}</tbody></table></div></section>
   <section class="xp-panel"><div class="xp-panel-head"><h2>Recent transfers</h2></div>${e.recent.length ? `<div class="xp-tablewrap"><table class="xp-table"><thead><tr><th>Transaction</th><th>Block</th><th>Direction</th><th class="num">NOID</th></tr></thead><tbody>${e.recent.map(t => `<tr><td><a class="xp-link mono" href="#Explorer/tx/${esc(t.txid)}">${esc(short(t.txid))}</a></td><td><a class="xp-link" href="#Explorer/block/${esc(String(t.height))}">#${Number(t.height).toLocaleString('en-US')}</a></td><td><span class="xp-tag ${t.direction === 'in' ? 'cb' : 'ct'}">${t.direction === 'in' ? 'In' : t.direction === 'out' ? 'Out' : 'Internal'}</span></td><td class="num">${fmt(t.amountMicro)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No transfers in the indexed history.</p>'}</section>`;
 }
 

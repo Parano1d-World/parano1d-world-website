@@ -15,10 +15,12 @@ export const CHANNEL = 'production';
 
 export const PAGE_CSP = [
   "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'", "img-src 'self'", "font-src 'self'",
-  "connect-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
+  "connect-src 'self' https://raw.githubusercontent.com", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
   "frame-src 'none'", "worker-src 'self'", "manifest-src 'self'", "media-src 'none'",
   "require-trusted-types-for 'script'", "trusted-types parano1d-html parano1d-engine", 'upgrade-insecure-requests',
 ].join('; ');
+export const SECURITY_TXT = ['Contact: mailto:support@koajent.com', 'Expires: 2027-12-07T00:00:00.000Z', 'Preferred-Languages: en', 'Canonical: https://parano1dworld.com/.well-known/security.txt',
+  'Policy: https://github.com/Parano1d-World/parano1d-world-website/blob/main/SECURITY.md', 'Acknowledgments: https://github.com/Parano1d-World/parano1d-world-website/blob/main/SECURITY.md#thank-you', ''].join('\n');
 export const SECURITY_HEADERS = Object.freeze({
   'content-security-policy': PAGE_CSP,
   'x-content-type-options': 'nosniff',
@@ -104,7 +106,12 @@ export function parseEcosystem(doc) {
     sites.push({ id: p.id, name: p.name, url, host: new URL(url).hostname, category: p.category, summary: typeof p.description === 'string' ? p.description.slice(0, 300) : '' });
   }
   if (!categories.length || !sites.length) throw new Error('The ecosystem directory is empty.');
-  return { categories: categories.filter(c => sites.some(x => x.category === c.id)), sites };
+  const assets = [], seen = new Set();
+  for (const a of Array.isArray(doc.assets) ? doc.assets.slice(0, 500) : []) {
+    if (!a || !/^[0-9a-f]{64}$/.test(a.id || '') || !['token', 'nft'].includes(a.kind) || seen.has(a.id)) continue; seen.add(a.id);
+    assets.push({ id: a.id, kind: a.kind, name: str(a.name, 80) ? a.name : '', issuer: typeof a.issuer === 'string' && /^[0-9a-f]{40,132}$/.test(a.issuer) ? a.issuer : null });
+  }
+  return { categories: categories.filter(c => sites.some(x => x.category === c.id)), sites, assets };
 }
 async function ecosystemApi(remoteFetch, cache) {
   const key = cache ? new Request(ECOSYSTEM_URL, { method: 'GET' }) : null;
@@ -179,6 +186,7 @@ export const sameSiteOrApp = request => { const sfs = request.headers.get('sec-f
   return (sfs === null || sfs === 'none') && /^parano1d-(wallet-(ios|android)|world-desktop)$/.test(client); };
 export const WALLET_NATIVE_ACTIONS = ['transfer_token', 'transfer_nft', 'burn_token', 'burn_nft', 'trade', 'buy_nft', 'list_nft', 'cancel_listing'];
 export const TRADE_ACTIONS = ['trade', 'buy_nft', 'list_nft', 'cancel_listing'];
+export const COMMERCE_LIVE = false;
 export const MARKET_ACTIONS = ['buy_nft', 'list_nft', 'cancel_listing'];
 export const STORE_PATHS = { catalog: 'GET', mockup: 'GET', 'order-status': 'POST', quote: 'POST', 'new-order': 'POST', 'credit-balance': 'POST' };
 export async function storeApi(request, u, env, remoteFetch) {
@@ -197,14 +205,14 @@ export async function storeApi(request, u, env, remoteFetch) {
   const target = new URL(`/v1/${kind === 'new-order' ? 'order' : kind}`, base);
   if (kind === 'mockup') {
     const id = u.searchParams.get('id') || ''; if (!/^[a-z0-9-]{3,40}--[a-z0-9-]{2,24}$/.test(id)) return new Response('Not found', { status: 404 }); target.searchParams.set('id', id);
-    try { const r = await remoteFetch(target.toString(), { headers: { authorization: 'Bearer ' + env.STORE_KEY, 'user-agent': 'Parano1dWorld/1.0' }, redirect: 'error', signal: AbortSignal.timeout(20000) });
+    try { const r = await remoteFetch(target.toString(), { headers: { authorization: 'Bearer ' + env.STORE_KEY, 'user-agent': 'Parano1dWorld/1.0' }, redirect: 'manual', signal: AbortSignal.timeout(20000) });
       const type = r.headers.get('content-type') || '', b = new Uint8Array(await r.arrayBuffer());
       const ok = r.ok && b.length < 4_000_000 && ((type === 'image/jpeg' && b[0] === 0xff && b[1] === 0xd8) || (type === 'image/png' && b[0] === 0x89 && b[1] === 0x50));
       return ok ? new Response(b, { status: 200, headers: { 'content-type': type, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'; sandbox" } }) : new Response('Not found', { status: 404, headers: { 'cache-control': 'public, max-age=300' } });
     } catch { return new Response('Not found', { status: 404 }); } }
   if (kind === 'order-status' && !(/^P1W-[0-9A-F]{10}$/.test(String(body.id || '')) && /^[a-f0-9]{48}$/.test(String(body.token || '')))) return json({ ok: false, error: 'Order not found. Check the order link.' }, 404);
   try {
-    const r = await remoteFetch(target.toString(), { method: request.method, headers: { authorization: 'Bearer ' + env.STORE_KEY, 'content-type': 'application/json', 'user-agent': 'Parano1dWorld/1.0' }, body: body ? JSON.stringify(body) : undefined, redirect: 'error', signal: AbortSignal.timeout(30000) });
+    const r = await remoteFetch(target.toString(), { method: request.method, headers: { authorization: 'Bearer ' + env.STORE_KEY, 'content-type': 'application/json', 'user-agent': 'Parano1dWorld/1.0' }, body: body ? JSON.stringify(body) : undefined, redirect: 'manual', signal: AbortSignal.timeout(30000) });
     const t = await r.text(); if (t.length > 300_000) return json({ ok: false, error: 'Shop response too large' }, 502);
     let out; try { out = JSON.parse(t); } catch { return json({ ok: false, error: 'The shop is restarting. Try again in a minute.' }, 503); }
     return json(out, r.status >= 500 ? 503 : r.status);
@@ -218,7 +226,7 @@ export async function countApi(request, env, remoteFetch) {
   if (!COUNT_NAMES.test(name)) return json({ ok: false, error: 'Unknown count' }, 400);
   const gw = typeof env.GATEWAY_URL === 'string' && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(env.GATEWAY_URL) ? env.GATEWAY_URL : (typeof env.GATEWAY_URL_DEV === 'string' && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(env.GATEWAY_URL_DEV) ? env.GATEWAY_URL_DEV : null);
   if (!gw || !env.GATEWAY_KEY) return json({ ok: true, counted: false });
-  try { await remoteFetch(`${gw}/v1/count`, { method: 'POST', headers: { authorization: 'Bearer ' + env.GATEWAY_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ name }), redirect: 'error', signal: AbortSignal.timeout(5000) }); } catch {}
+  try { await remoteFetch(`${gw}/v1/count`, { method: 'POST', headers: { authorization: 'Bearer ' + env.GATEWAY_KEY, 'content-type': 'application/json' }, body: JSON.stringify({ name }), redirect: 'manual', signal: AbortSignal.timeout(5000) }); } catch {}
   return json({ ok: true });
 }
 export async function walletApi(request, u, env, remoteFetch) {
@@ -230,6 +238,7 @@ export async function walletApi(request, u, env, remoteFetch) {
   let body; try { body = JSON.parse(text); } catch { return json({ ok: false, error: 'Invalid JSON' }, 400); }
   if (!body || typeof body !== 'object' || Array.isArray(body) || 'master_hex' in body || 'seed_hex' in body) return json({ ok: false, error: 'Invalid request' }, 400);
   delete body.via;
+  if (kind === 'native' && TRADE_ACTIONS.includes(body.request?.action) && requestRegion(request)) { const k = requestRegion(request); return json({ ok: false, region: k, error: k === 'C' ? "Trading isn't available in your state yet." : "Trading isn't available in your region." }, 451); }
   if (kind === 'native' && TRADE_ACTIONS.includes(body.request?.action)) {
     const client = request.headers.get('x-p1w-client');
     if (!['parano1d-world-extension', 'parano1d-world-desktop'].includes(client) && !(client === 'parano1d-world-web-market' && MARKET_ACTIONS.includes(body.request?.action))) return json({ ok: false, error: 'Trading is not offered on this website' }, 400);
@@ -238,13 +247,21 @@ export async function walletApi(request, u, env, remoteFetch) {
   const gw = typeof env.GATEWAY_URL === 'string' && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(env.GATEWAY_URL) ? env.GATEWAY_URL : (typeof env.GATEWAY_URL_DEV === 'string' && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(env.GATEWAY_URL_DEV) ? env.GATEWAY_URL_DEV : null);
   const viaPublic = async () => { if (request.headers.get('x-p1w-paranoid') === 'on') return null; try { const r = await publicWallet(kind, body, remoteFetch); return json(r.body, r.status); } catch (e) { return json({ ok: false, error: 'Our node and the public backup node are both unreachable right now. Nothing was sent.' }, 503); } };
   if (!gw || !env.GATEWAY_KEY) return (await viaPublic()) || json({ ok: false, error: 'Our node is not connected right now, so payments cannot be prepared.' }, 503);
+  const both = kind === 'submit' && request.headers.get('x-p1w-paranoid') !== 'on';
+  const pub = both ? publicWallet('submit', body, remoteFetch).then(r => r.status === 200 && r.body?.ok ? r.body : null, () => null) : null;
+  const pubWithin = ms => pub ? Promise.race([pub, new Promise(res => setTimeout(() => res(undefined), ms))]) : Promise.resolve(null);
+  const orPublic = async fallback => { if (pub) { const p = await pub; if (p) return json({ ...p, backup: 'public-node' }, 200); } return fallback(); };
   try {
-    const r = await remoteFetch(`${gw}/v1/wallet/${kind}`, { method: 'POST', headers: { authorization: 'Bearer ' + env.GATEWAY_KEY, 'content-type': 'application/json', 'user-agent': 'Parano1dWorld-Site/2.5.3' }, body: JSON.stringify(body), signal: AbortSignal.timeout(kind === 'submit' ? 30000 : 25000), redirect: 'error' });
+    const r = await remoteFetch(`${gw}/v1/wallet/${kind}`, { method: 'POST', headers: { authorization: 'Bearer ' + env.GATEWAY_KEY, 'content-type': 'application/json', 'user-agent': 'Parano1dWorld-Site/2.5.3' }, body: JSON.stringify(body), signal: AbortSignal.timeout(kind === 'submit' ? 30000 : 25000), redirect: 'manual' });
     const t = await r.text(); if (t.length > 6_000_000) return json({ ok: false, error: 'Node response too large' }, 502);
     let out; try { out = JSON.parse(t); } catch { return json({ ok: false, error: 'Invalid node response' }, 502); }
-    if (r.status >= 502 && (kind !== 'submit' || /fetch failed|ECONNREFUSED|ECONNRESET|timed? ?out|aborted|unreachable/i.test(String(out?.error || '')))) { const fb = await viaPublic(); if (fb) return fb; }
+    if (!both && r.status >= 502 && (kind !== 'submit' || /fetch failed|ECONNREFUSED|ECONNRESET|timed? ?out|aborted|unreachable/i.test(String(out?.error || '')))) { const fb = await viaPublic(); if (fb) return fb; }
+    if (both) {
+      if (out?.ok) { const p = await pubWithin(3000); return json({ ...out, ok: true, alsoPublic: p === undefined ? 'pending' : Boolean(p) }, 200); }
+      return orPublic(() => json({ ...(out && typeof out === 'object' && !Array.isArray(out) ? out : {}), ok: false }, r.status >= 400 && r.status < 600 ? r.status : 502));
+    }
     return json({ ...(out && typeof out === 'object' && !Array.isArray(out) ? out : {}), ok: Boolean(out?.ok) }, r.status >= 400 && r.status < 600 ? r.status : 200);
-  } catch { return (await viaPublic()) || json({ ok: false, error: 'Our node is unreachable right now. Nothing was sent.' }, 503); }
+  } catch { if (both) return orPublic(() => json({ ok: false, error: 'Our node and the public node are both unreachable right now. Nothing was sent.' }, 503)); return (await viaPublic()) || json({ ok: false, error: 'Our node is unreachable right now. Nothing was sent.' }, 503); }
 }
 
 const EXPLORER_ROUTES = Object.freeze({
@@ -261,9 +278,10 @@ const EXPLORER_ROUTES = Object.freeze({
   entities: {}, labels: {}, exchanges: { range: /^(24h|7d|30d|90d|all)$/ },
   entity: { id: /^[a-z0-9-]{1,48}$/ },
   markets: { q: /^[a-z0-9 ._-]{1,64}$/, stage: /^(all|curve|pool)$/, sort: /^(liquidity|change|cap|new)$/, limit: /^\d{1,3}$/ },
-  market: { id: /^[a-f0-9]{64}$/, interval: /^(1m|5m|15m|1h|4h)$/ },
+  market: { id: /^[a-f0-9]{64}$/, interval: /^(1m|5m|15m|1h|4h|1d|1w)$/ },
   nfts: { sort: /^(floor|listed|items|new)$/, q: /^[a-z0-9]{1,64}$/ },
   collection: { id: /^[a-f0-9]{64}$/ },
+  fee: {},
   quote: { id: /^[a-f0-9]{64}$/, side: /^(buy|sell)$/, amount: /^\d{1,12}(\.\d{1,6})?$/, mode: /^(in|out)$/, slippageBps: /^\d{1,4}$/ },
 });
 export function cleanGateway(v, depth = 0) {
@@ -324,10 +342,10 @@ export async function backupPriceApi(request, remoteFetch, now = Date.now()) {
   return priceResponse({ error: 'stale' }, 503);
 }
 const gatewayUrl = env => typeof env.GATEWAY_URL === 'string' && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(env.GATEWAY_URL) ? env.GATEWAY_URL : (typeof env.GATEWAY_URL_DEV === 'string' && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(env.GATEWAY_URL_DEV) ? env.GATEWAY_URL_DEV : null);
-const EDGE_TTL = Object.freeze({ charts: 30, richlist: 30, entities: 20, exchanges: 30, labels: 60, markets: 15, nfts: 30, collection: 30, network: 20 });
+const EDGE_TTL = Object.freeze({ charts: 30, richlist: 30, entities: 20, exchanges: 30, labels: 60, markets: 15, fee: 30, nfts: 30, collection: 30, network: 20 });
 let gatewayDownUntil = 0;
 export const resetGatewayBreaker = () => { gatewayDownUntil = 0; };
-const SAVED_NAMES = new Set(['status', 'network', 'blocks', 'txs', 'charts', 'richlist', 'entities', 'labels', 'exchanges', 'entity', 'mempool', 'statemap', 'markets', 'nfts', 'collection', 'block']);
+const SAVED_NAMES = new Set(['status', 'network', 'blocks', 'txs', 'address', 'tx', 'holdings', 'charts', 'richlist', 'entities', 'labels', 'exchanges', 'entity', 'mempool', 'statemap', 'markets', 'nfts', 'collection', 'block']);
 async function explorerApi(u, env, remoteFetch, request = null) {
   const name0 = u.pathname.slice('/api/explorer/'.length), ttl = EDGE_TTL[name0];
   const store = typeof caches !== 'undefined' ? caches.default : null;
@@ -339,7 +357,7 @@ async function explorerApi(u, env, remoteFetch, request = null) {
   if (res.headers.get('x-p1w-gw') === 'offline') gatewayDownUntil = Date.now() + 20_000; else if (res.status === 200) gatewayDownUntil = 0;
   if (res.status >= 500 && !paranoidOn) {
     const fb = await publicExplorer(u, remoteFetch).catch(() => null); if (fb) return fb;
-    if (savedKey) { try { const old = await store.match(savedKey); if (old) { const body = await old.json(); return json({ ...body, ok: true, gateway: 'offline', backup: 'saved-copy', savedAt: body.servedAt || null, note: 'Our node is restarting: this is the last answer it gave.' }, 200); } } catch {} }
+    if (savedKey) { try { const old = await store.match(savedKey); if (old) { const body = await old.json(); const at = Date.parse(body.servedAt || old.headers.get('date') || ''); return json({ ...body, ok: true, gateway: 'offline', backup: 'saved-copy', stale: true, ageSec: Number.isFinite(at) ? Math.max(0, Math.round((Date.now() - at) / 1000)) : null, savedAt: body.servedAt || null, note: 'Our node is restarting: this is the last answer it gave.' }, 200); } } catch {} }
   }
   if (res.status === 200) {
     if (edge) { try { const c = new Response(res.clone().body, res); c.headers.set('cache-control', `public, max-age=${ttl}`); await edge.put(key, c); } catch {} }
@@ -351,7 +369,7 @@ export const PUBLIC_NODE = 'https://chat.parano1d.org/chain';
 const PUBLIC_METHODS = new Set(['getSlotsByOwner', 'getTx', 'getMempoolEntry', 'submitTxIntent']);
 export async function publicRpc(remoteFetch, method, params = [], { timeoutMs = 8000, maxBytes = 2_000_000 } = {}) {
   if (!PUBLIC_METHODS.has(method)) throw new Error('not sent to the public node: ' + method);
-  const r = await remoteFetch(PUBLIC_NODE, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': 'Parano1dWorld-Site/2.5.3' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'paranoid_' + method, params }), signal: AbortSignal.timeout(timeoutMs), redirect: 'error' });
+  const r = await remoteFetch(PUBLIC_NODE, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': 'Parano1dWorld-Site/2.5.3' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'paranoid_' + method, params }), signal: AbortSignal.timeout(timeoutMs), redirect: 'manual' });
   if (!r.ok) throw new Error('public node HTTP ' + r.status);
   const t = await r.text(); if (t.length > maxBytes) throw new Error('public node answer too large');
   const j = JSON.parse(t); if (j.error) throw new Error(String(j.error.message || 'public node error').slice(0, 160));
@@ -430,7 +448,7 @@ export async function publicExplorer(u, remoteFetch) {
 export async function publicWallet(kind, b, remoteFetch) {
   const HEX = /^(?:[0-9a-f]{2})+$/;
   const call = (m, p, o) => publicRpc(remoteFetch, m, p, o);
-  if (kind === 'context' || kind === 'native') return { status: 503, body: { ok: false, error: 'Our node is restarting, so payments can\u2019t be prepared for a minute. Nothing was sent; try again shortly.' } };
+  if (kind === 'context' || kind === 'native') return { status: 503, body: { ok: false, error: 'Our nodes are unreachable right now, so payments can\u2019t be prepared here. Nothing was sent; try again shortly.' } };
   if (kind === 'submit') {
     const h = String(b?.intent_hex || '').toLowerCase(), txid = String(b?.txid || '');
     if (!HEX.test(h) || h.length > 8 * 1024 * 1024 || !/^[0-9a-f]{64}$/.test(txid)) return { status: 400, body: { ok: false, error: 'Invalid intent' } };
@@ -515,6 +533,10 @@ export async function rateLimited(request, bucket, n, cache = globalThis.caches?
 }
 export const API_LIMITS = [
   { re: /^\/api\/rig\/pair$/, bucket: 'pair', n: 10, block: 600 },
+  { re: /^\/api\/wallet-link\/open$/, bucket: 'wlopen', n: 20, block: 300 },
+  { re: /^\/api\/wallet-link\/(info|send|recv|close)$/, bucket: 'wlmsg', n: 240, block: 120 },
+  { re: /^\/api\/chain-rpc$/, bucket: 'chainrpc', n: 120, block: 0 },
+  { re: /^\/api\/wallet\/crosscheck$/, bucket: 'crosscheck', n: 20, block: 0 },
   { re: /^\/api\/rig\/cmd$/, bucket: 'cmd', n: 60, block: 600 },
   { re: /^\/api\/chat\/(send|inbox)$/, bucket: 'chat', n: 120, block: 300 },
   { re: /^\/api\/store\/(new-order|quote|credit-balance)$/, bucket: 'store', n: 40, block: 300 },
@@ -557,22 +579,6 @@ async function rigApi(request, u, env, remoteFetch) {
     let out; try { out = JSON.parse(t); } catch { return json({ ok: false, error: 'Invalid rig response' }, 502); }
     return json({ ...cleanGateway(out), ok: Boolean(out?.ok) }, r.status >= 400 && r.status < 600 ? r.status : 200);
   } catch { return json({ ok: false, error: 'Rig unreachable (tunnel or gateway offline)', rig: 'offline' }, 503); }
-}
-
-export async function translateApi(u, remoteFetch, cache = null) {
-  const to = u.searchParams.get('to') || '', q = (u.searchParams.get('q') || '').slice(0, 480);
-  if (!/^[a-z]{2}$/.test(to) || !q.trim()) return json({ ok: false, error: 'Invalid request' }, 400);
-  const key = cache ? new Request('https://translate.cache/' + to + '/' + encodeURIComponent(q)) : null;
-  if (key) { const hit = await cache.match(key); if (hit) return hit; }
-  try {
-    const r = await remoteFetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(q)}&langpair=autodetect|${to}`, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(8000), redirect: 'manual' });
-    const j = await r.json(); const t = j?.responseData?.translatedText, from = String(j?.responseData?.detectedLanguage || '').slice(0, 5).toLowerCase();
-    if (!r.ok || typeof t !== 'string' || j?.quotaFinished) return json({ ok: false, error: 'Translation unavailable' }, 503);
-    const same = !from || from.slice(0, 2) === to || t.trim() === q.trim();
-    const res = json({ ok: true, text: same ? null : t.replace(/[\u0000-\u001f]/g, ' ').slice(0, 1200), from: /^[a-z]{2}(-[a-z]{2})?$/.test(from) ? from : null }, 200, 86400);
-    if (key) { try { await cache.put(key, res.clone()); } catch {} }
-    return res;
-  } catch { return json({ ok: false, error: 'Translation unavailable' }, 503); }
 }
 
 const B3_IV = new Uint32Array([0x6A09E667, 0xBB67AE85, 0x3C6EF372, 0xA54FF53A, 0x510E527F, 0x9B05688C, 0x1F83D9AB, 0x5BE0CD19]);
@@ -646,7 +652,8 @@ export function canonicalMetadata(m) {
 }
 export const metadataHash = canonical => blake3hex(MEDIA_ENC.encode('Parano1d/native-metadata/v1\0' + JSON.stringify(canonical) + '\n'));
 export const imageHash = png => blake3hex(catBytes(MEDIA_ENC.encode('Parano1d/native-image/v1\0'), png));
-export async function nftMediaApi(u, remoteFetch) {
+const SELF_CHECK_BYTES = 256 * 1024;
+export async function nftMediaApi(u, remoteFetch, env = {}, rawFetch = remoteFetch, cache = null) {
   const h = u.searchParams.get('h') || ''; if (!/^[a-f0-9]{64}$/.test(h)) return json({ ok: false, error: 'Invalid hash' }, 400);
   try {
     if (u.pathname === '/api/nft/meta') {
@@ -660,11 +667,25 @@ export async function nftMediaApi(u, remoteFetch) {
     }
     const w = +u.searchParams.get('w'), ht = +u.searchParams.get('ht'), b = +u.searchParams.get('b');
     if (![w, ht, b].every(v => Number.isSafeInteger(v) && v > 0) || w > 2048 || ht > 2048 || b > 4 * 1024 * 1024) return new Response('Bad request', { status: 400 });
+    const q = `h=${h}&w=${w}&ht=${ht}&b=${b}`, cacheKey = new Request(`${u.origin}/api/nft/image?${q}`);
+    const NOT_FOUND = () => new Response('Not found', { status: 404, headers: { 'cache-control': 'public, max-age=600' } });
+    const serve = buf => new Response(buf, { status: 200, headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=604800, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" } });
+    const shape = p => { if (p.length !== b || p.length < 24 || ![137, 80, 78, 71, 13, 10, 26, 10].every((x, i) => p[i] === x) || String.fromCharCode(...p.subarray(12, 16)) !== 'IHDR') return false; const dv = new DataView(p.buffer, p.byteOffset, p.byteLength); return dv.getUint32(16) === w && dv.getUint32(20) === ht; };
+    if (cache) { try { const hit = await cache.match(cacheKey); if (hit) return hit; } catch {} }
+    const keep = async res => { if (cache) { try { await cache.put(cacheKey, res.clone()); } catch {} } return res; };
+    const gw = gatewayUrl(env);
+    if (gw && env.GATEWAY_KEY) {
+      try {
+        const r = await rawFetch(`${gw}/v1/nftimage?${q}`, { headers: { authorization: 'Bearer ' + env.GATEWAY_KEY, accept: 'image/png' }, signal: AbortSignal.timeout(20000), redirect: 'manual' });
+        if (r.status === 404) return NOT_FOUND();
+        if (r.ok && (r.headers.get('content-type') || '').startsWith('image/png')) { const buf = await r.arrayBuffer(); if (!shape(new Uint8Array(buf))) return NOT_FOUND(); return keep(serve(buf)); }
+      } catch {  }
+    }
+    if (b > SELF_CHECK_BYTES) return json({ ok: false, error: 'Artwork unavailable right now' }, 503);
     const r = await remoteFetch(`${TRADEDATA}images/${h}.png`, { headers: { accept: 'image/png', 'user-agent': 'Parano1dWorld-Site/2.5.2' }, signal: AbortSignal.timeout(10000), redirect: 'manual' });
     const buf = await r.arrayBuffer(), p = new Uint8Array(buf);
-    const dv = new DataView(buf); const pngOk = p.length > 24 && [137, 80, 78, 71, 13, 10, 26, 10].every((x, i) => p[i] === x) && String.fromCharCode(...p.subarray(12, 16)) === 'IHDR';
-    if (!r.ok || p.length !== b || !pngOk || dv.getUint32(16) !== w || dv.getUint32(20) !== ht || imageHash(p) !== h) return new Response('Not found', { status: 404, headers: { 'cache-control': 'public, max-age=600' } });
-    return new Response(buf, { status: 200, headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=604800, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" } });
+    if (!r.ok || !shape(p) || imageHash(p) !== h) return NOT_FOUND();
+    return keep(serve(buf));
   } catch { return json({ ok: false, error: 'Artwork unavailable' }, 503); }
 }
 
@@ -673,19 +694,154 @@ export function withSecondGateway(env, remoteFetch) {
   if (!ok(env.GATEWAY_URL) || !ok(env.GATEWAY_URL_2) || !env.GATEWAY_KEY_2 || env.GATEWAY_URL_2 === env.GATEWAY_URL) return remoteFetch;
   return async (url, init = {}) => {
     const u = String(url); if (!u.startsWith(env.GATEWAY_URL + '/v1/') || u.startsWith(env.GATEWAY_URL + '/v1/rig/')) return remoteFetch(url, init);
-    try { const r = await remoteFetch(url, init); if (r.status < 500 || r.status === 501) return r; } catch {}
-    const headers = { ...(init.headers || {}), authorization: 'Bearer ' + env.GATEWAY_KEY_2 };
-    const r2 = await remoteFetch(env.GATEWAY_URL_2 + u.slice(env.GATEWAY_URL.length), { ...init, headers, signal: AbortSignal.timeout(init.method === 'POST' ? 25000 : 6000) });
-    const out = new Response(r2.body, r2); out.headers.set('x-p1w-node', 'second'); return out;
+    const headers2 = { ...(init.headers || {}), authorization: 'Bearer ' + env.GATEWAY_KEY_2 }, url2 = env.GATEWAY_URL_2 + u.slice(env.GATEWAY_URL.length);
+    const mark = (r, who) => { const out = new Response(r.body, r); out.headers.set('x-p1w-node', who); return out; };
+    const good = r => r.status < 500 || r.status === 501;
+    if ((init.method || 'GET') !== 'GET') {
+      try { const r = await remoteFetch(url, init); if (good(r)) return r; } catch {}
+      return mark(await remoteFetch(url2, { ...init, headers: headers2, signal: AbortSignal.timeout(25000) }), 'second');
+    }
+    const name = (u.slice(env.GATEWAY_URL.length + 4).match(/^[a-z]+/) || [''])[0];
+    const cap = ['status', 'blocks', 'block', 'tx', 'txs', 'address', 'holdings', 'mempool', 'network', 'price', 'health'].includes(name) ? 3000 : 6000;
+    const ctl = [new AbortController(), new AbortController()];
+    const one = (i, target, opts, who) => { const t = setTimeout(() => ctl[i].abort(), cap);
+      return remoteFetch(target, { ...opts, signal: ctl[i].signal }).then(r => { clearTimeout(t); if (!good(r)) throw new Error('bad'); return { r, who, i }; }, e => { clearTimeout(t); throw e; }); };
+    try {
+      const w = await Promise.any([one(0, url, init, 'rig'), one(1, url2, { ...init, headers: headers2 }, 'second')]);
+      ctl[1 - w.i].abort(); return mark(w.r, w.who);
+    } catch { throw new TypeError('Both node gateways are slow or offline'); }
   };
 }
+export const CHAIN_RPC_METHODS = new Set(['getTx', 'getBlock', 'getChainInfo', 'getMempoolEntry', 'getSlotsByOwner', 'getSlotHints', 'getSlotProof', 'getHeaderByHeight', 'getHistoryStepTerminal', 'submitTxIntent']);
+export async function chainRpcApi(request, env, rawFetch) {
+  const rpcOut = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+  if (request.method !== 'POST') return new Response(JSON.stringify({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Use POST' } }), { status: 405, headers: { allow: 'POST', 'content-type': 'application/json; charset=utf-8' } });
+  const len = Number(request.headers.get('content-length') || 0); if (len > 65536) return rpcOut({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Request too large' } }, 413);
+  const text = await request.text(); if (text.length > 65536) return rpcOut({ jsonrpc: '2.0', id: null, error: { code: -32600, message: 'Request too large' } }, 413);
+  let q; try { q = JSON.parse(text); } catch { return rpcOut({ jsonrpc: '2.0', id: null, error: { code: -32700, message: 'Parse error' } }, 400); }
+  const id = q && (typeof q.id === 'string' || typeof q.id === 'number' || q.id === null) ? q.id : null;
+  const name = typeof q?.method === 'string' && q.method.startsWith('paranoid_') ? q.method.slice(9) : '';
+  if (!q || typeof q !== 'object' || Array.isArray(q) || q.jsonrpc !== '2.0' || !CHAIN_RPC_METHODS.has(name) || (q.params !== undefined && !Array.isArray(q.params)))
+    return rpcOut({ jsonrpc: '2.0', id, error: { code: -32601, message: 'Method is not available on this interface' } }, 400);
+  const ok = u => typeof u === 'string' && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(u);
+  const nodes = [[gatewayUrl(env), env.GATEWAY_KEY], [ok(env.GATEWAY_URL_2) && env.GATEWAY_URL_2 !== env.GATEWAY_URL ? env.GATEWAY_URL_2 : null, env.GATEWAY_KEY_2]].filter(([u, k]) => u && k);
+  if (!nodes.length) return rpcOut({ jsonrpc: '2.0', id, error: { code: -32000, message: 'Our nodes are not configured' } }, 503);
+  if (name === 'getSlotProof') {
+    const ix = Array.isArray(q.params) && q.params.length === 1 && Array.isArray(q.params[0]) ? q.params[0] : null;
+    const good = ix && ix.length >= 1 && ix.length <= 128 && ix.every((v, i) => Number.isInteger(v) && v >= 0 && v <= 0xffffffff && (i === 0 || v > ix[i - 1])) && new Set(ix.map(v => Math.floor(v / 65536))).size <= 8;
+    if (!good) return rpcOut({ jsonrpc: '2.0', id, error: { code: -32602, message: 'Expected one sorted list of 1 to 128 unique slot numbers in at most 8 State segments' } }, 400);
+  }
+  const body = JSON.stringify({ jsonrpc: '2.0', id, method: q.method, params: q.params || [] });
+  const askPublic = async () => {
+    const r = await rawFetch(PUBLIC_NODE, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json', 'user-agent': 'Parano1dWorld-Site/2.5.3' }, body, signal: AbortSignal.timeout(15000), redirect: 'manual' });
+    if (r.status !== 200) throw new Error('public ' + r.status);
+    const t = await r.text(); if (t.length > 4_200_000) throw new Error('too large');
+    const j = JSON.parse(t); if (!j || typeof j !== 'object' || !('result' in j || 'error' in j)) throw new Error('bad answer');
+    return rpcOut({ ...j, id });
+  };
+  const ask = async ([u, k]) => {
+    const r = await rawFetch(u + '/v1/chain-rpc', { method: 'POST', headers: { authorization: 'Bearer ' + k, 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(name === 'getHistoryStepTerminal' ? 30000 : 15000) });
+    if (r.status >= 500 || r.status === 401) throw new Error('node ' + r.status);
+    const t = await r.text(); if (t.length > 4_200_000) throw new Error('too large');
+    return { status: r.status, j: JSON.parse(t) };
+  };
+  if (request.headers.get('x-p1w-source') === 'public' && name === 'getHeaderByHeight') { try { return await askPublic(); } catch { return rpcOut({ jsonrpc: '2.0', id, error: { code: -32000, message: 'The public node is not answering right now' } }, 503); } }
+  let best = null;
+  for (const n of nodes) {
+    try {
+      const got = await ask(n);
+      if (got.j && got.j.result === null && (name === 'getTx' || name === 'getBlock')) { best ||= got; continue; }
+      if (name === 'getSlotProof' && got.j?.error?.code === -32601) break;
+      return rpcOut(got.j, got.status);
+    } catch {}
+  }
+  if (name === 'getSlotProof') { try { return await askPublic(); } catch {} }
+  return best ? rpcOut(best.j, best.status) : rpcOut({ jsonrpc: '2.0', id, error: { code: -32000, message: 'Our nodes are not answering right now' } }, 503);
+}
+export async function crossCheckApi(request, u, env, rawFetch) {
+  if (request.method !== 'GET') return json({ ok: false, error: 'Method not allowed' }, 405);
+  if (request.headers.get('sec-fetch-site') === 'cross-site') return json({ ok: false, error: 'Same-origin requests only' }, 403);
+  if (request.headers.get('x-p1w-paranoid') === 'on') return json({ ok: false, skipped: 'paranoid', error: 'Parano1d mode uses our node only, so no cross-check is made.' }, 409);
+  const a = String(u.searchParams.get('address') || '').toLowerCase();
+  if (!/^o1[a-z0-9]{20,140}$/.test(a)) return json({ ok: false, error: 'Invalid address' }, 400);
+  const ok = v => typeof v === 'string' && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(v);
+  const nodes = [[gatewayUrl(env), env.GATEWAY_KEY], [ok(env.GATEWAY_URL_2) && env.GATEWAY_URL_2 !== env.GATEWAY_URL ? env.GATEWAY_URL_2 : null, env.GATEWAY_KEY_2]].filter(([x, k]) => x && k);
+  const body = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'paranoid_getSlotsByOwner', params: [a] });
+  const ours = async () => {
+    for (const [x, k] of nodes) {
+      try {
+        const r = await rawFetch(x + '/v1/chain-rpc', { method: 'POST', headers: { authorization: 'Bearer ' + k, 'content-type': 'application/json' }, body, signal: AbortSignal.timeout(20000), redirect: 'manual' });
+        if (r.status !== 200) continue; const t = await r.text(); if (t.length > 8_000_000) continue;
+        const j = JSON.parse(t); if (Array.isArray(j.result)) return j.result;
+      } catch {}
+    }
+    throw new Error('our nodes');
+  };
+  const pub = () => publicRpc(rawFetch, 'getSlotsByOwner', [a], { timeoutMs: 20000, maxBytes: 8_000_000 });
+  const coins = list => { const set = (Array.isArray(list) ? list : []).filter(c => c && !c.empty && (!c.owner || c.owner === a) && Number(c.value) > 0)
+      .map(c => `${c.slot_index}:${c.value}:${c.creation_id}`).sort();
+    let micro = 0n; for (const c of set) micro += BigInt(c.split(':')[1]);
+    return { key: set.join(','), count: set.length, micro: micro.toString() }; };
+  const read = async () => { const [o, p] = await Promise.allSettled([ours(), pub()]); return { o: o.status === 'fulfilled' ? coins(o.value) : null, p: p.status === 'fulfilled' ? coins(p.value) : null }; };
+  let r = await read();
+  if (r.o && r.p && r.o.key !== r.p.key) { await new Promise(res => setTimeout(res, 4000)); r = await read(); }
+  if (!r.o || !r.p) return json({ ok: true, match: null, note: !r.o ? 'Our nodes did not answer, so no cross-check was made.' : 'The public node did not answer, so no cross-check was made.' });
+  return json({ ok: true, match: r.o.key === r.p.key, ours: { coins: r.o.count, micro: r.o.micro }, public: { coins: r.p.count, micro: r.p.micro }, checkedAt: new Date().toISOString() });
+}
+export async function walletLinkApi(request, u, env, rawFetch) {
+  const op = u.pathname.split('/').pop(), get = op === 'info' || op === 'recv';
+  if (request.method !== (get ? 'GET' : 'POST')) return json({ ok: false, error: 'Method not allowed' }, 405);
+  const sameOrigin = request.headers.get('sec-fetch-site') === 'same-origin';
+  if ((op === 'open' || op === 'close') ? !sameOrigin : !sameSiteOrApp(request)) return json({ ok: false, error: 'Same-origin requests only' }, 403);
+  const gw = typeof env.GATEWAY_URL === 'string' && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(env.GATEWAY_URL) ? env.GATEWAY_URL : (typeof env.GATEWAY_URL_DEV === 'string' && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(env.GATEWAY_URL_DEV) ? env.GATEWAY_URL_DEV : null);
+  if (!gw || !env.GATEWAY_KEY) return json({ ok: false, error: 'Wallet linking is not available right now.' }, 503);
+  let target = `${gw}/v1/wallet-link/${op}`, body;
+  if (get) {
+    const sid = u.searchParams.get('sid') || '', side = u.searchParams.get('side') || '', after = u.searchParams.get('after') || '0', wait = u.searchParams.get('wait') === '0' ? '0' : '1';
+    if (!/^[A-Za-z0-9_-]{22}$/.test(sid) || (op === 'recv' && (!['site', 'wallet'].includes(side) || !/^\d{1,16}$/.test(after)))) return json({ ok: false, error: 'Invalid request' }, 400);
+    target += `?sid=${sid}` + (op === 'recv' ? `&side=${side}&after=${after}&wait=${wait}` : '');
+  } else {
+    if (!(request.headers.get('content-type') || '').startsWith('application/json')) return json({ ok: false, error: 'JSON required' }, 415);
+    const t = await request.text(); if (t.length > 60000) return json({ ok: false, error: 'Too large' }, 413);
+    let b; try { b = JSON.parse(t); } catch { return json({ ok: false, error: 'Invalid JSON' }, 400); }
+    if (!b || typeof b !== 'object' || Array.isArray(b)) return json({ ok: false, error: 'Invalid request' }, 400);
+    const pick = { open: ['sid', 'origin', 'return'], close: ['sid'], send: ['sid', 'to', 'box', 'walletPub'] }[op];
+    body = JSON.stringify(Object.fromEntries(pick.filter(k => typeof b[k] === 'string').map(k => [k, b[k]])));
+  }
+  const ok2 = typeof env.GATEWAY_URL_2 === 'string' && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(env.GATEWAY_URL_2) && env.GATEWAY_KEY_2 && env.GATEWAY_URL_2 !== gw;
+  const relays = [[target, env.GATEWAY_KEY], ...(ok2 ? [[env.GATEWAY_URL_2 + target.slice(gw.length), env.GATEWAY_KEY_2]] : [])];
+  const ask = async ([url, key]) => {
+    const r = await rawFetch(url, { method: get ? 'GET' : 'POST', headers: { authorization: 'Bearer ' + key, ...(get ? {} : { 'content-type': 'application/json' }) }, body, redirect: 'manual', signal: AbortSignal.timeout(op === 'recv' ? 26000 : 8000) });
+    if (r.status >= 300 && r.status < 400) return { status: 502, out: { ok: false, error: 'Invalid relay answer' } };
+    const t = await r.text(); if (t.length > 900000) return { status: 502, out: { ok: false, error: 'Relay answer too large' } };
+    try { return { status: r.status === 401 ? 503 : r.status, out: JSON.parse(t) }; } catch { return { status: 502, out: { ok: false, error: 'Invalid relay answer' } }; }
+  };
+  const answers = [];
+  for (const rl of relays) {
+    let a; try { a = await ask(rl); } catch { a = { status: 503, out: { ok: false, error: 'Wallet linking is not answering right now.' } }; }
+    answers.push(a);
+    if (a.status < 500 && a.status !== 404) break;
+    if (op === 'open' && a.status < 500) break;
+  }
+  const res = answers.find(a => a.status < 500 && a.status !== 404) || answers.find(a => a.status >= 500) || answers[0];
+  const out = res.out;
+  if (out && typeof out === 'object' && ['B', 'C'].includes(requestRegion(request))) { out.tradeOff = true; out.tradeOffText = requestRegion(request) === 'C' ? "Trading isn't available in your state yet." : "Trading isn't available in your region."; }
+  return json(out, res.status);
+}
 export async function handleApi(request, env = {}, remoteFetch = fetch, cache = null) {
+  const rawFetch = remoteFetch;
   remoteFetch = withSecondGateway(env, remoteFetch);
   { const p = new URL(request.url).pathname, lim = API_LIMITS.find(l => l.re.test(p));
     if (lim && await rateLimited(request, lim.bucket, lim.n, globalThis.caches?.default, lim.block)) return new Response(JSON.stringify({ ok: false, error: lim.bucket === 'pair' ? 'Too many pairing attempts. Wait 10 minutes and try again.' : 'Too many requests. Wait a few minutes and try again.' }), { status: 429, headers: { ...SECURITY_HEADERS, 'content-security-policy': API_CSP, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'retry-after': String(lim.block || 60) } }); }
+  if (new URL(request.url).pathname === '/api/chain-rpc') return chainRpcApi(request, env, rawFetch);
+  if (new URL(request.url).pathname === '/api/wallet/crosscheck') return crossCheckApi(request, new URL(request.url), env, rawFetch);
   if (new URL(request.url).pathname.startsWith('/api/rig/')) return rigApi(request, new URL(request.url), env, remoteFetch);
   if (['/api/chat/send', '/api/chat/inbox'].includes(new URL(request.url).pathname)) return privateChatApi(request, new URL(request.url), remoteFetch);
   if (new URL(request.url).pathname === '/api/count') return countApi(request, env, remoteFetch);
+  if (new URL(request.url).pathname === '/api/region') { const k = requestRegion(request);
+    return new Response(JSON.stringify({ ok: true, trade: !k, message: k === 'C' ? "Trading isn't available in your state yet." : k ? "Trading isn't available in your region." : '' }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff' } }); }
+  if (/^\/api\/wallet-link\/(open|info|send|recv|close)$/.test(new URL(request.url).pathname)) return walletLinkApi(request, new URL(request.url), env, rawFetch);
+  { const p = new URL(request.url).pathname; if (!COMMERCE_LIVE && env?.P1W_SANDBOX !== '1' && (p.startsWith('/api/stores/') || (p.startsWith('/api/store/') && !['/api/store/order-status', '/api/store/credit-balance'].includes(p)))) return json({ ok: false, closed: true, error: 'Not open yet.' }, 200); }
   if (new URL(request.url).pathname.startsWith('/api/store/')) return storeApi(request, new URL(request.url), env, remoteFetch);
   if (new URL(request.url).pathname.startsWith('/api/stores/')) return storesApi(request, new URL(request.url), env, remoteFetch);
   if (/^\/api\/wallet\/(context|native|submit)$/.test(new URL(request.url).pathname)) return walletApi(request, new URL(request.url), env, remoteFetch);
@@ -696,10 +852,10 @@ export async function handleApi(request, env = {}, remoteFetch = fetch, cache = 
   if (request.headers.get('sec-fetch-site') === 'cross-site' && !extRead) return json({ ok: false, error: 'Cross-site requests are not allowed' }, 403);
   const u = new URL(request.url);
   if (u.pathname.startsWith('/api/explorer/')) return explorerApi(u, env, remoteFetch, request);
-  if (u.pathname === '/api/nft/meta' || u.pathname === '/api/nft/image') return nftMediaApi(u, remoteFetch);
+  if (u.pathname === '/api/nft/meta' || u.pathname === '/api/nft/image') return nftMediaApi(u, remoteFetch, env, rawFetch, cache);
   if (u.pathname === '/api/game/order') return gameOrderApi(u, env, remoteFetch);
   if (u.pathname === '/api/ecosystem') return ecosystemApi(remoteFetch, cache);
-  if (u.pathname === '/api/chat/translate') return translateApi(u, remoteFetch, cache);
+  if (u.pathname === '/api/chat/translate') return json({ ok: false, error: 'Translation happens on your device only' }, 410);
   if (u.pathname === '/api/chat/tip' || u.pathname === '/api/chat/room') return chatApi(u, remoteFetch);
   const route = resolveApiPath(u.pathname, u.searchParams);
   if (!route) return json({ ok: false, error: 'Unknown endpoint' }, 404);
@@ -737,8 +893,12 @@ export async function appIds(env, url) {
   try { const r = await env.ASSETS.fetch(new Request(new URL('/app-links/ids.json', url))); const j = r.ok ? await r.json() : null;
     return j && Array.isArray(j.apple) && j.android ? j : null; } catch { return null; }
 }
-export const aasa = ids => JSON.stringify({ applinks: { details: [{ appIDs: ids.apple,
-  components: [{ '/': '/mining/pair/*', comment: 'rig pairing QR (path form)' }, { '/': '/', '#': 'Mining/pair/*', comment: 'rig pairing QR (current fragment form)' }] }] } });
+export const aasa = ids => { const wl = Array.isArray(ids.appleWalletLink) ? ids.appleWalletLink.filter(x => ids.apple.includes(x)) : [];
+  const shared = [{ '/': '/mining/pair/*', comment: 'rig pairing QR (path form)' }, { '/': '/', '#': 'Mining/pair/*', comment: 'rig pairing QR (current fragment form)' },
+    { '/': '/gift/*', comment: 'gift card link (card in the fragment)' }, { '/': '/', '#': 'Claim*', comment: 'older gift card links' }];
+  const link = { '/': '/walletlink', comment: 'Wallet Link: a website connecting to this wallet (link in the fragment)' };
+  const others = ids.apple.filter(x => !wl.includes(x));
+  return JSON.stringify({ applinks: { details: [...(wl.length ? [{ appIDs: wl, components: [link, ...shared] }] : []), ...(others.length ? [{ appIDs: others, components: shared }] : [])] } }); };
 const FP = /^[0-9A-F]{2}(:[0-9A-F]{2}){31}$/;
 export function assetLinks(env, ids) {
   if (!ids) return [];
@@ -747,8 +907,26 @@ export function assetLinks(env, ids) {
   const pkg = (name, signing, extra) => { if (!name) return null; const f = [...list(signing), ...list(extra), ...up].filter(x => FP.test(x)); return f.length ? { relation: ['delegate_permission/common.handle_all_urls'], target: { namespace: 'android_app', package_name: name, sha256_cert_fingerprints: [...new Set(f)] } } : null; };
   return [pkg(ids.android?.internal, env.ANDROID_SHA256_INTERNAL, fp.internal), pkg(ids.android?.store, env.ANDROID_SHA256_STORE, fp.store)].filter(Boolean);
 }
+export const REGION_A = { countries: ['CU', 'IR', 'KP', 'SY'], regions: ['UA-43', 'UA-40', 'UA-14', 'UA-09'] };
+export const REGION_B = { countries: ['CN', 'DZ', 'BD', 'EG', 'MA', 'IQ', 'NP', 'QA', 'TN', 'AF'], regions: [] };
+export const REGION_C = { countries: [], regions: ['US-NY', 'US-CA', 'US-LA', 'US-IL'] };
+export function requestRegion(request) {
+  const cf = request?.cf || {}, c = String(cf.country || '').toUpperCase(), r = cf.regionCode ? c + '-' + String(cf.regionCode).toUpperCase().replace(/^[A-Z]{2}-/, '') : '';
+  if (REGION_A.countries.includes(c) || (r && REGION_A.regions.includes(r))) return 'A';
+  if (REGION_B.countries.includes(c) || (r && REGION_B.regions.includes(r))) return 'B';
+  if (r && REGION_C.regions.includes(r)) return 'C';
+  return null;
+}
+const REGION_A_PAGE = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not available</title><h1>Not available in your region</h1><p>Parano1d World can\'t be used from this location.</p></html>';
+export function regionRefusal(request) {
+  const k = requestRegion(request); if (k !== 'A') return null;
+  const api = new URL(request.url).pathname.startsWith('/api/');
+  return api ? new Response(JSON.stringify({ ok: false, region: 'A', error: 'Not available in your region.' }), { status: 451, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
+    : new Response(REGION_A_PAGE, { status: 451, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'" } });
+}
 export default {
   async fetch(request, rawEnv, ctx) {
+    { const refused = regionRefusal(request); if (refused) return refused; }
     const env = Object.assign(Object.create(rawEnv), { GATEWAY_URL: typeof rawEnv.GATEWAY_URL === 'string' ? rawEnv.GATEWAY_URL.trim().replace(/\/+$/, '') : rawEnv.GATEWAY_URL, GATEWAY_KEY: typeof rawEnv.GATEWAY_KEY === 'string' ? rawEnv.GATEWAY_KEY.trim() : rawEnv.GATEWAY_KEY });
     const u = new URL(request.url);
     if (u.hostname.startsWith('play.') && !env.GAME_LIVE) {
@@ -760,11 +938,13 @@ export default {
       if (res.status >= 300 && res.status < 400) res = new Response('Coming soon', { status: 200, headers: { 'content-type': 'text/plain; charset=utf-8' } });
       return withSecurityHeaders(res, asset === '/play-soon' ? '/play-soon.html' : asset);
     }
+    if (u.pathname === '/.well-known/security.txt') return new Response(SECURITY_TXT, { status: 200, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
     if (u.pathname === '/.well-known/apple-app-site-association') { const ids = await appIds(env, request.url); if (!ids) return new Response('Not found', { status: 404 }); return new Response(aasa(ids), { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' } }); }
     if (u.pathname === '/.well-known/assetlinks.json') { const l = assetLinks(env, await appIds(env, request.url)); return l.length ? new Response(JSON.stringify(l), { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' } }) : new Response('Not found', { status: 404 }); }
     { const m = u.pathname.match(/^\/mining\/pair\/([A-Za-z0-9]{4}-[A-Za-z0-9]{4}-[A-Za-z0-9]{4})\/?$/);
       if (m) return new Response(null, { status: 302, headers: { location: '/#Mining/pair/' + m[1].toUpperCase(), 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } }); }
     if (u.pathname.startsWith(PREFIX + '/')) return handleApi(request, env, fetch, typeof caches !== 'undefined' ? caches.default : null);
+    if ((request.method === 'GET' || request.method === 'HEAD') && /^\/gift\//.test(u.pathname)) return giftLinkPage(u);
     if ((request.method === 'GET' || request.method === 'HEAD') && /^\/(s|l)\//.test(u.pathname)) { const sp = await storesSharePage(request, u, env).catch(() => null); if (sp) return sp; }
     if (request.method !== 'GET' && request.method !== 'HEAD') return withSecurityHeaders(new Response('Method not allowed', { status: 405 }), u.pathname);
     return withSecurityHeaders(await env.ASSETS.fetch(request), u.pathname);
@@ -778,9 +958,37 @@ const escrowDeadlineAt = o => (o.escrow_at || o.created) + (o.escrow_deadline - 
 const ACCEPT_MS = 24 * 3600_000;
 
 const escrowOn = env => env?.STORES_ESCROW === 'sandbox';
-export const STORES = Object.freeze({ HOLD_MS: 10 * 60_000, LATE_MS: 60 * 60_000, LATE_PAID_MS: 24 * 3600_000, CAP_COUNT: 195, CAP_CENTS: 490_000, PAYOUT_WAIT_MS: 48 * 3600_000,
+export const STORES = Object.freeze({ HOLD_MS: 10 * 60_000, LATE_MS: 60 * 60_000, LATE_PAID_MS: 24 * 3600_000, REFUND_OWED_MS: 5 * 86400_000, SIGN_LOCK_MS: 15 * 60_000, CAP_COUNT: 195, CAP_CENTS: 490_000, PAYOUT_WAIT_MS: 48 * 3600_000,
   SESSION_MS: 30 * 86400_000, PURGE_MS: 90 * 86400_000, MAX_IMG: 400_000, MAX_IMGS_PER_USER: 120, LOCK_AFTER: 8, LOCK_MS: 15 * 60_000, MIN_CENTS: 10, MAX_CENTS: 2_000_000, KDF_ROUNDS: 300_000, TERMS: 1 });
 export const STORE_CATEGORIES = Object.freeze(['Clothing', 'Accessories', 'Home', 'Art', 'Collectibles', 'Electronics', 'Books', 'Digital', 'NFTs', 'Other']);
+export const STORE_TAXONOMY = Object.freeze({
+  'Apparel & accessories': ['Tops', 'Hoodies & sweatshirts', 'Jackets', 'Pants & shorts', 'Shoes', 'Hats', 'Bags', 'Jewelry', 'Watches', 'Sunglasses'],
+  'Electronics': ['Phones', 'Computers & laptops', 'Tablets', 'Audio & headphones', 'Cameras & drones', 'Consoles', 'TV & home theater', 'Smart home', 'Parts & cables'],
+  'Crypto hardware': ['Hardware wallets (sealed)', 'Steel seed backups (blank)', 'GPUs', 'Mining rigs', 'ASIC miners', 'Node hardware', 'Cooling & power'],
+  'Collectibles': ['Trading cards', 'Coins & paper money', 'Sports memorabilia', 'Toys & figures', 'Comics', 'Stamps', 'Vintage & antiques'],
+  'Art & NFTs': ['NFTs', 'Prints & posters', 'Original paintings', 'Photography', 'Sculpture', 'Digital art files'],
+  'Digital goods': ['Software licenses', 'E-books', 'Music & samples', 'Fonts & templates', '3D models', 'Courses'],
+  'Games': ['Parano1d World coin packs', 'Video games', 'Retro games', 'Board & card games', 'Controllers & accessories'],
+  'Home & living': ['Decor', 'Kitchen', 'Furniture', 'Lighting', 'Bedding', 'Garden', 'Tools & DIY'],
+  'Health & beauty': ['Skincare', 'Hair care', 'Fragrance', 'Makeup', 'Fitness equipment'],
+  'Books, music & film': ['Books', 'Vinyl', 'CDs & cassettes', 'Movies', 'Instruments', 'Audio gear'],
+  'Sports & outdoors': ['Bikes', 'Camping & hiking', 'Fitness', 'Fishing', 'Team sports', 'Water sports', 'Winter sports'],
+  'Auto & moto': ['Car parts', 'Motorcycle parts', 'Tools', 'Electronics', 'Care & detailing'],
+  'Services': ['Design', 'Web & app development', 'Writing & translation', 'Video & photo', 'Tutoring', 'Repairs', 'Mining setup help'],
+  'Handmade': ['Bags & totes', 'Jewelry', 'Candles & soap', 'Ceramics', 'Knitwear', 'Woodwork'],
+  'Pets': ['Beds & furniture', 'Toys', 'Collars & leads', 'Grooming', 'Aquarium'],
+});
+export const STORE_LEGACY_GROUP = Object.freeze({ Clothing: 'Apparel & accessories', Accessories: 'Apparel & accessories', Home: 'Home & living', Art: 'Art & NFTs', Collectibles: 'Collectibles', Electronics: 'Electronics', Books: 'Books, music & film', Digital: 'Digital goods', NFTs: 'Art & NFTs' });
+export function stCategoryOk(c) {
+  c = String(c || ''); if (STORE_CATEGORIES.includes(c) || Object.hasOwn(STORE_TAXONOMY, c)) return c;
+  const [g, sub, extra] = c.split(' › '); return extra === undefined && Object.hasOwn(STORE_TAXONOMY, g) && STORE_TAXONOMY[g].includes(sub) ? c : null;
+}
+export function stCategoryWhere(c) {
+  const ok = stCategoryOk(c); if (!ok) return null;
+  if (ok.includes(' › ') || !Object.hasOwn(STORE_TAXONOMY, ok)) return { sql: ' AND l.category=?', args: [ok] };
+  const legacy = Object.keys(STORE_LEGACY_GROUP).filter(k => STORE_LEGACY_GROUP[k] === ok);
+  return { sql: ` AND (l.category=? OR l.category LIKE ? ESCAPE '!'${legacy.map(() => ' OR l.category=?').join('')})`, args: [ok, ok.replace(/[!%_]/g, m => '!' + m) + ' › %', ...legacy] };
+}
 const ST_RESERVED = /^(admin|administrator|root|support|help|official|moderator|mod|staff|team|security|system|owner|parano1d.*|paranoid.*|p1w.*|noid|noidium.*|koajent.*|store|stores|shop|market|null|undefined)$/i;
 const ST_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS st_users (id TEXT PRIMARY KEY, username TEXT NOT NULL UNIQUE COLLATE NOCASE, pw_salt TEXT NOT NULL, pw_mac TEXT NOT NULL, totp_enc TEXT, totp_on INTEGER NOT NULL DEFAULT 0, totp_last INTEGER NOT NULL DEFAULT 0, recovery TEXT NOT NULL, display_name TEXT, anonymous INTEGER NOT NULL DEFAULT 1, ship_from TEXT, payout TEXT, payout_pending TEXT, payout_due INTEGER, tax_on INTEGER NOT NULL DEFAULT 0, tax_bp INTEGER NOT NULL DEFAULT 0, tax_region TEXT, terms INTEGER NOT NULL DEFAULT 0, verified INTEGER NOT NULL DEFAULT 0, failed INTEGER NOT NULL DEFAULT 0, locked_until INTEGER NOT NULL DEFAULT 0, suspended INTEGER NOT NULL DEFAULT 0, paused INTEGER NOT NULL DEFAULT 0, pause_reason TEXT, last_login INTEGER, wallets TEXT NOT NULL DEFAULT '{}', wallets_pending TEXT, wallets_due INTEGER, accept_off TEXT NOT NULL DEFAULT '[]', buyer_wallets TEXT, returns TEXT, payout_since INTEGER, escrow_on INTEGER NOT NULL DEFAULT 0, escrow_auto INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL)`,
@@ -797,11 +1005,18 @@ const ST_SCHEMA = [
   `CREATE TABLE IF NOT EXISTS st_coupons (id TEXT PRIMARY KEY, seller_id TEXT NOT NULL, code_mac TEXT NOT NULL UNIQUE, label TEXT NOT NULL, pct INTEGER, cents INTEGER, min_cents INTEGER NOT NULL DEFAULT 0, max_uses INTEGER, uses INTEGER NOT NULL DEFAULT 0, ends INTEGER, active INTEGER NOT NULL DEFAULT 1, created INTEGER NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS st_reports (id TEXT PRIMARY KEY, target_kind TEXT NOT NULL, target_id TEXT NOT NULL, reason TEXT NOT NULL, text TEXT, created INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'open')`,
   `CREATE TABLE IF NOT EXISTS st_clicks (seller_id TEXT NOT NULL, tag TEXT NOT NULL, day TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (seller_id, tag, day))`,
+  `CREATE TABLE IF NOT EXISTS st_alert_keys (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, hash TEXT NOT NULL UNIQUE, label TEXT NOT NULL, created INTEGER NOT NULL, last_seen INTEGER)`,
   `CREATE INDEX IF NOT EXISTS st_listings_seller ON st_listings (seller_id, status)`,
   `CREATE INDEX IF NOT EXISTS st_listings_recent ON st_listings (status, created)`,
   `CREATE INDEX IF NOT EXISTS st_orders_seller ON st_orders (seller_id, status, created)`,
   `CREATE INDEX IF NOT EXISTS st_orders_buyer ON st_orders (buyer_id, created)`,
   `CREATE INDEX IF NOT EXISTS st_orders_pay ON st_orders (pay_to, status)`,
+  `CREATE TABLE IF NOT EXISTS st_amounts (pay_to TEXT NOT NULL, micro TEXT NOT NULL, order_id TEXT NOT NULL, until INTEGER NOT NULL, PRIMARY KEY (pay_to, micro))`,
+  `CREATE TABLE IF NOT EXISTS st_paystate (order_id TEXT PRIMARY KEY, sign_at INTEGER, seen_txid TEXT, seen_at INTEGER, hold_listing TEXT, hold_qty INTEGER NOT NULL DEFAULT 0, hold_until INTEGER, old_micros TEXT)`,
+  `CREATE TABLE IF NOT EXISTS st_extra (txid TEXT PRIMARY KEY, order_id TEXT NOT NULL, seller_id TEXT NOT NULL, buyer_id TEXT NOT NULL, asset TEXT NOT NULL DEFAULT 'NOID', micro TEXT NOT NULL, height INTEGER, refund_to TEXT, why TEXT NOT NULL, state TEXT NOT NULL, refund_txid TEXT, created INTEGER NOT NULL, due INTEGER NOT NULL, refunded_at INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS st_extra_order ON st_extra (order_id)`,
+  `CREATE INDEX IF NOT EXISTS st_extra_seller ON st_extra (seller_id, state)`,
+  `CREATE INDEX IF NOT EXISTS st_paystate_hold ON st_paystate (hold_qty, hold_until)`,
   `CREATE INDEX IF NOT EXISTS st_events_order ON st_events (order_id, at)`,
   `CREATE INDEX IF NOT EXISTS st_reviews_seller ON st_reviews (seller_id, created)`,
 ];
@@ -885,7 +1100,7 @@ async function stRatings(db, sellerId) { const r = await db.prepare('SELECT COUN
 function stListingOut(l, store, now, seller = null) {
   const sale = l.kind === 'nft' ? null : stActiveSale(l, store, now);
   return { id: l.id, kind: l.kind, cond: l.cond, title: l.title, description: l.description || '', category: l.category, priceCents: l.price_cents, sale, images: JSON.parse(l.images || '[]'),
-    qty: l.qty, shipCents: l.ship_cents, shipsTo: l.ships_to, status: l.status, sold: l.sold, created: l.created, inStore: !!l.in_store, nft: l.kind === 'nft' ? { collection: l.nft_col, serial: l.nft_serial } : null,
+    qty: l.qty, reserved: l.qty === 0 && l.status === 'active', shipsTo: l.ships_to, status: l.status, sold: l.sold, shipCents: l.ship_cents, created: l.created, inStore: !!l.in_store, nft: l.kind === 'nft' ? { collection: l.nft_col, serial: l.nft_serial } : null,
     handlingDays: l.handling_days, returns: stReturnsOf(l, seller), returnsOwn: !!l.returns,
     store: store ? { slug: store.slug, name: store.name } : null, seller: seller ? { name: stPublicName(seller), username: seller.username, verified: !!seller.verified, shipFrom: seller.ship_from || null } : null };
 }
@@ -905,6 +1120,7 @@ export async function stCap(db, sellerId, now) {
   return { count, cents, limitCount: STORES.CAP_COUNT, limitCents: STORES.CAP_CENTS, pct: Math.round(pct * 1000) / 10, warn: pct >= 0.95 ? 'near' : pct >= 0.8 ? 'approaching' : null, reached: count >= STORES.CAP_COUNT || cents >= STORES.CAP_CENTS };
 }
 async function stQuote(db, k, { listing, store, seller, qty, coupon, ship, now }) {
+  if (listing && listing.qty === 0 && listing.status === 'active') throw new Error('Reserved: someone is paying for the last one. If their payment doesn\u2019t arrive within the hour, it comes back on sale.');
   if (listing && (listing.status === 'sold' || listing.qty === 0)) throw new Error('Just sold. This item is no longer available.');
   if (!listing || listing.status !== 'active' || listing.kind === 'nft') throw new Error('This item is not for sale right now.');
   if (seller.suspended || seller.paused || !seller.payout) throw new Error('This store is paused and not taking orders right now.');
@@ -936,8 +1152,8 @@ const stShip = s => {
   if (o.country === 'US' && !/^[A-Z]{2}$/.test(o.region)) throw new Error('Choose your state.');
   return o;
 };
-export function stFindPayment(rows, o) {
-  const ok = r => r && r.provenance === 'node-verified' && Number.isSafeInteger(r.height) && r.height > o.tip_at_create && String(r.receivedMicro) === String(o.micro) && /^[a-f0-9]{64}$/.test(r.txid || '');
+export function stFindPayment(rows, o, micros = [String(o.micro)], skip = new Set()) {
+  const ok = r => r && r.provenance === 'node-verified' && Number.isSafeInteger(r.height) && r.height > o.tip_at_create && micros.includes(String(r.receivedMicro)) && /^[a-f0-9]{64}$/.test(r.txid || '') && !skip.has(r.txid);
   return (o.claimed_txid && rows.find(r => r.txid === o.claimed_txid && ok(r))) || rows.find(ok) || null;
 }
 const stEvent = (db, id, who, kind, text, now) => db.prepare('INSERT INTO st_events (order_id, at, who, kind, text) VALUES (?,?,?,?,?)').bind(id, now, who, kind, stClean(text, 1000)).run();
@@ -956,7 +1172,7 @@ export function trackParse(j) {
 }
 async function stTrack(env, remoteFetch, number) {
   if (!env.TRACKING_KEY || !number) return null;
-  try { const r = await remoteFetch('https://api.ship24.com/public/v1/trackers/track', { method: 'POST', headers: { authorization: 'Bearer ' + env.TRACKING_KEY, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ trackingNumber: String(number).replace(/[ -]/g, '') }), signal: AbortSignal.timeout(15000), redirect: 'error' });
+  try { const r = await remoteFetch('https://api.ship24.com/public/v1/trackers/track', { method: 'POST', headers: { authorization: 'Bearer ' + env.TRACKING_KEY, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ trackingNumber: String(number).replace(/[ -]/g, '') }), signal: AbortSignal.timeout(15000), redirect: 'manual' });
     if (!r.ok) return null; const t = await r.text(); if (t.length > 512_000) return null; return trackParse(JSON.parse(t)); } catch { return null; }
 }
 const TRACK_TEXT = { label: 'The carrier has the shipping label.', transit: 'The carrier has the package: in transit.', out: 'Out for delivery.', exception: 'The carrier reports a delivery problem.' };
@@ -979,6 +1195,8 @@ async function stTrackOrder(db, env, remoteFetch, o, now, force = false) {
   return o;
 }
 function stNeed(o, isSeller, now) {
+  if (isSeller && o._owed) return 'Send back an extra payment';
+  if (!isSeller && o._owedNoAddr) return 'Add a refund address';
   if (isSeller) {
     if (o.status === 'requested') return 'Accept or decline';
     if (o.escrow_state === 'locked' && !o.escrow_txid && o.escrow_deadline && now >= escrowDeadlineAt(o) && o.delivered_by !== 'carrier') return 'Refund the buyer';
@@ -991,9 +1209,19 @@ function stNeed(o, isSeller, now) {
   if (o.status === 'delivered' && !o.problem_state && !o.ret_state && o.delivered_at && now - o.delivered_at < TRACK.OK_WINDOW_MS) return 'Confirm everything is OK';
   return null;
 }
+async function stMarkOwed(db, rows) {
+  const ids = rows.map(o => o.id); if (!ids.length) return rows;
+  const xs = []; for (let i = 0; i < ids.length; i += 90) xs.push(...((await db.prepare(`SELECT order_id, refund_to FROM st_extra WHERE state IN ('owed','late') AND order_id IN (${ids.slice(i, i + 90).map(() => '?').join(',')})`).bind(...ids.slice(i, i + 90)).all()).results || []));
+  for (const o of rows) { const mine = xs.filter(x => x.order_id === o.id); o._owed = mine.length > 0; o._owedNoAddr = mine.some(x => !x.refund_to); }
+  return rows;
+}
+async function stOpenWithOwed(db, uid) {
+  const rs = (await db.prepare("SELECT * FROM st_orders WHERE ((buyer_id=? OR seller_id=?) AND status NOT IN ('expired','cancelled','declined','completed')) OR id IN (SELECT order_id FROM st_extra WHERE state IN ('owed','late') AND (seller_id=? OR buyer_id=?)) ORDER BY updated DESC LIMIT 200").bind(uid, uid, uid, uid).all()).results || [];
+  await stMarkOwed(db, rs); return rs.sort((a, b) => (b._owed ? 1 : 0) - (a._owed ? 1 : 0));
+}
 const stOrderRow = (o, isSeller, now) => ({ id: o.id, title: o.title, qty: o.qty, kind: o.kind, status: o.status, totalCents: o.total_cents, micro: o.micro, asset: o.asset || 'NOID', created: o.created, updated: o.updated, shipRegion: isSeller ? o.ship_region : undefined, shipCountry: isSeller ? o.ship_country : undefined, confirmations: o.confirmations,
-  shipBy: o.ship_by, lateShip: !!o.late_ship, tracking: o.tracking, trackStatus: o.track_status || null, escrow: o.escrow_state || null, problem: o.problem_state || null, ret: o.ret_state || null, need: stNeed(o, isSeller, now),
-  group: ['awaiting', 'requested', 'accepted'].includes(o.status) ? 'topay' : ['expired', 'cancelled', 'declined'].includes(o.status) ? 'closed' : o.problem_state === 'open' || o.problem_state === 'unresolved' || (o.ret_state && !['declined', 'refunded', 'exchanged', 'closed'].includes(o.ret_state)) ? 'issues' : o.status === 'paid' ? 'toship' : o.status === 'shipped' ? 'shipped' : o.status === 'delivered' ? 'delivered' : 'done' });
+  shipBy: o.ship_by, lateShip: !!o.late_ship, tracking: o.tracking, trackStatus: o.track_status || null, escrow: o.escrow_state || null, problem: o.problem_state || null, ret: o.ret_state || null, owed: !!o._owed || !!o._owedNoAddr, need: stNeed(o, isSeller, now),
+  group: o._owed || o._owedNoAddr ? 'issues' : ['awaiting', 'requested', 'accepted'].includes(o.status) ? 'topay' : ['expired', 'cancelled', 'declined'].includes(o.status) ? 'closed' : o.problem_state === 'open' || o.problem_state === 'unresolved' || (o.ret_state && !['declined', 'refunded', 'exchanged', 'closed'].includes(o.ret_state)) ? 'issues' : o.status === 'paid' ? 'toship' : o.status === 'shipped' ? 'shipped' : o.status === 'delivered' ? 'delivered' : 'done' });
 export const WALLET_PROOF_TAG = 'parano1d-world:wallet-proof:v1\n';
 export const RECOVERY = Object.freeze({ WAIT_MS: 7 * 86400_000, PAYOUT_AGE_MS: 30 * 86400_000, CHALLENGE_MS: 30 * 60_000 });
 async function stProofAnchor(message) { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', stEnc.encode(WALLET_PROOF_TAG + message)))].map(x => x.toString(16).padStart(2, '0')).join(''); }
@@ -1013,11 +1241,32 @@ async function stLockbox(env, remoteFetch, buyer, seller, l, tip) {
   if (!er.ok || !e?.ok || !stAddr(e.address) || !/^[0-9a-f]{1398}$/.test(e.openingHex || '') || e.buyer !== terms.buyer || e.seller !== terms.seller || e.deadline !== terms.deadline || e.maxFee !== terms.maxFee) throw new Error('Protected payment isn\u2019t available right now. Try again in a minute, or pay the seller directly.');
   return e;
 }
-async function stPickMicro(db, payTo, totalCents, usd, now) {
+const stAmountUntil = (expires, lateMs = STORES.LATE_MS) => expires + lateMs + STORES.LATE_PAID_MS;
+async function stClaimAmount(db, payTo, micro, orderId, until, now) {
+  if (await db.prepare("SELECT 1 FROM st_orders WHERE pay_to=? AND micro=? AND id<>? AND (status IN ('awaiting','requested','accepted') OR expires>?)").bind(payTo, String(micro), orderId, now - STORES.LATE_PAID_MS - 3 * STORES.LATE_MS).first()) return false;
+  const r = await db.prepare('INSERT INTO st_amounts (pay_to, micro, order_id, until) VALUES (?,?,?,?) ON CONFLICT(pay_to, micro) DO UPDATE SET order_id=excluded.order_id, until=MAX(st_amounts.until, excluded.until) WHERE st_amounts.until<? OR st_amounts.order_id=excluded.order_id')
+    .bind(payTo, String(micro), orderId, until, now).run();
+  return !!r.meta?.changes;
+}
+async function stPickMicro(db, payTo, totalCents, usd, now, orderId, until, add = 0n) {
   const base = BigInt(Math.round(totalCents / 100 / usd * 1e6)) / 1000n * 1000n;
-  for (let i = 0; i < 12; i++) { const m = (base + BigInt(1 + (crypto.getRandomValues(new Uint32Array(1))[0] % 999))).toString(); if (!(await db.prepare("SELECT 1 FROM st_orders WHERE pay_to=? AND micro=? AND status IN ('awaiting','expired') AND created>?").bind(payTo, m, now - STORES.LATE_PAID_MS).first())) return m; }
+  return stPickFree(db, payTo, until, orderId, now, t => (base + BigInt(t) + BigInt(add)).toString());
+}
+async function stPickFree(db, payTo, until, orderId, now, amountOf) {
+  const lo = amountOf(1), hi = amountOf(999), numeric = /^\d+$/.test(lo) && /^\d+$/.test(hi) && lo.length === hi.length;
+  let taken = new Set();
+  if (numeric) { const a = (await db.prepare('SELECT micro FROM st_amounts WHERE pay_to=? AND micro BETWEEN ? AND ? AND until>=? AND order_id<>?').bind(payTo, lo, hi, now, orderId).all()).results || [];
+    const b = (await db.prepare("SELECT micro FROM st_orders WHERE pay_to=? AND micro BETWEEN ? AND ? AND id<>? AND (status IN ('awaiting','requested','accepted') OR expires>?)").bind(payTo, lo, hi, orderId, now - STORES.LATE_PAID_MS - 3 * STORES.LATE_MS).all()).results || [];
+    taken = new Set([...a, ...b].map(r => String(r.micro))); }
+  const free = []; for (let t = 1; t <= 999; t++) { const m = amountOf(t); if (!taken.has(m)) free.push(m); }
+  for (let i = 0; i < 8 && free.length; i++) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % free.length, m = free.splice(j, 1)[0]; if (await stClaimAmount(db, payTo, m, orderId, until, now)) return m; }
   throw new Error('This seller is very busy. Try again in a minute.');
 }
+const stPayState = async (db, id) => (await db.prepare('SELECT * FROM st_paystate WHERE order_id=?').bind(id).first()) || null;
+async function stPayStateSet(db, id, fields) {
+  const k = Object.keys(fields); await db.prepare(`INSERT INTO st_paystate (order_id, ${k.join(', ')}) VALUES (?${', ?'.repeat(k.length)}) ON CONFLICT(order_id) DO UPDATE SET ${k.map(x => `${x}=excluded.${x}`).join(', ')}`).bind(id, ...k.map(x => fields[x])).run();
+}
+export function stMicrosOf(o, ps) { let old = []; try { old = JSON.parse(ps?.old_micros || '[]'); } catch {} return [String(o.micro), ...old.map(String)].filter((x, i, a) => x !== '0' && a.indexOf(x) === i); }
 const ESCROW_TERMS_TEXT = d => ' Protected payment: the money is locked on the chain. Until block ' + d.toLocaleString('en-US') + ' only the buyer can release it, and only to the seller. After that only the seller can send it, and only back to the buyer. Nobody else holds a key.';
 async function stEscrowConfirm(db, env, remoteFetch, o, now) {
   const refund = o.escrow_by === 'seller';
@@ -1055,46 +1304,84 @@ async function stBuyerTrust(db, buyerId, now) {
       SUM(CASE WHEN problem_state IS NOT NULL THEN 1 ELSE 0 END) problems FROM st_orders WHERE buyer_id=?`).bind(now - ESCROW.RELEASE_GRACE_MS, buyerId).first() || {};
   return { paidOrders: c.paid || 0, released: c.released || 0, overdueReleases: c.overdue || 0, problemsOpened: c.problems || 0 };
 }
-async function stExpire(db, o, now, why = null) {
+async function stExpire(db, o, now, why = null, holdUntil = 0) {
   const r = await db.prepare(`UPDATE st_orders SET status='expired', escrow_state=CASE WHEN escrow_state IN ('requested','accepted') THEN NULL ELSE escrow_state END, updated=? WHERE id=? AND status IN ('awaiting','requested','accepted')`).bind(now, o.id).run(); if (!r.meta?.changes) return;
-  await db.prepare("UPDATE st_listings SET qty=qty+? WHERE id=? AND qty IS NOT NULL AND status IN ('active','paused')").bind(o.qty, o.listing_id).run();
+  if (holdUntil > now) await stPayStateSet(db, o.id, { hold_listing: o.listing_id, hold_qty: o.qty, hold_until: holdUntil });
+  else await db.prepare("UPDATE st_listings SET qty=qty+? WHERE id=? AND qty IS NOT NULL AND status IN ('active','paused')").bind(o.qty, o.listing_id).run();
   if (o.coupon_id) await db.prepare('UPDATE st_coupons SET uses=MAX(0,uses-1) WHERE id=?').bind(o.coupon_id).run();
   await stEvent(db, o.id, 'system', 'status', why || 'The price hold ended without a payment, so the order was closed. Nothing was charged.', now); o.status = 'expired';
 }
+async function stReleaseHolds(db, now) {
+  const rs = (await db.prepare('SELECT p.order_id, p.hold_listing, p.hold_qty FROM st_paystate p JOIN st_orders o ON o.id=p.order_id WHERE p.hold_qty>0 AND p.hold_until<? AND o.paid_txid IS NULL LIMIT 50').bind(now).all()).results || [];
+  for (const h of rs) { const r = await db.prepare('UPDATE st_paystate SET hold_qty=0 WHERE order_id=? AND hold_qty>0').bind(h.order_id).run(); if (!r.meta?.changes) continue;
+    await db.prepare("UPDATE st_listings SET qty=qty+? WHERE id=? AND qty IS NOT NULL AND status IN ('active','paused')").bind(h.hold_qty, h.hold_listing).run(); }
+}
+async function stOwe(db, o, txid, micro, height, why, now) {
+  const r = await db.prepare("INSERT INTO st_extra (txid, order_id, seller_id, buyer_id, asset, micro, height, refund_to, why, state, created, due) VALUES (?,?,?,?,?,?,?,?,?,'owed',?,?) ON CONFLICT(txid) DO NOTHING")
+    .bind(txid, o.id, o.seller_id, o.buyer_id, o.asset || 'NOID', String(micro), height ?? null, o.pay_from || o.refund_to || null, why, now, now + STORES.REFUND_OWED_MS).run();
+  if (!r.meta?.changes) return false;
+  const amt = (o.asset && o.asset !== 'NOID') ? formatAsset(o.asset, micro) + ' ' + o.asset : (Number(micro) / 1e6).toFixed(6) + ' NOID';
+  await stEvent(db, o.id, 'system', 'status', why === 'double' ? `A second payment of ${amt} arrived for this order (transaction ${txid.slice(0, 12)}…). Refund owed: the seller must send it back within 5 days.` : `Refund owed: ${amt} was paid after the item sold out. The seller must send it back within 5 days.`, now);
+  return true;
+}
+async function stScanExtra(db, o, rows, micros, now) {
+  for (const r of rows) {
+    if (!(r && r.provenance === 'node-verified' && Number.isSafeInteger(r.height) && r.height > o.tip_at_create && micros.includes(String(r.receivedMicro)) && /^[a-f0-9]{64}$/.test(r.txid || '') && r.txid !== o.paid_txid)) continue;
+    if (await db.prepare('SELECT 1 FROM st_orders WHERE paid_txid=?').bind(r.txid).first()) continue;
+    const own = await db.prepare('SELECT order_id FROM st_amounts WHERE pay_to=? AND micro=?').bind(o.pay_to, String(r.receivedMicro)).first(); if (own && own.order_id !== o.id) continue;
+    await stOwe(db, o, r.txid, r.receivedMicro, r.height, 'double', now);
+  }
+}
+const stDirectNoid = o => (!o.asset || o.asset === 'NOID') && !o.escrow_open;
 async function stCheck(db, env, remoteFetch, o, now, force = false) {
-  const open = o.status === 'awaiting' || (o.status === 'expired' && now - o.created < STORES.LATE_PAID_MS) || (['paid', 'shipped', 'delivered'].includes(o.status) && o.paid_txid && o.confirmations < 6);
+  const watchExtra = stDirectNoid(o) && o.paid_txid && now - (o.paid_at || 0) < STORES.LATE_PAID_MS;
+  const open = o.status === 'awaiting' || (['expired', 'cancelled'].includes(o.status) && now - o.created < STORES.LATE_PAID_MS) || (['paid', 'shipped', 'delivered'].includes(o.status) && o.paid_txid && o.confirmations < 6) || watchExtra;
   if (!open || (!force && now - o.checked < 15_000)) return o;
   await db.prepare('UPDATE st_orders SET checked=? WHERE id=?').bind(now, o.id).run(); o.checked = now;
   const lateMs = o.asset && o.asset !== 'NOID' ? PAY_ASSETS[o.asset].late : o.accepted_at ? Math.max(STORES.LATE_MS, o.accepted_at + ACCEPT_MS - o.expires) : STORES.LATE_MS;
+  const ps = await stPayState(db, o.id), micros = stMicrosOf(o, ps);
   let hit = null;
   if (o.asset && o.asset !== 'NOID') {
     if (o.paid_txid) return o;
     let r; try { r = await checkExternal(env, remoteFetch, o); } catch { return o; }
     if (r.why && r.why !== o.ext_note) { o.ext_note = r.why; }
+    if (r.seen && !ps?.seen_at) await stPayStateSet(db, o.id, { seen_txid: r.txid || null, seen_at: now });
     if (!r.paid) { if (o.status === 'awaiting' && !r.seen && now > o.expires + lateMs) await stExpire(db, o, now); return o; }
     hit = { txid: r.txid, height: r.height, confirmations: 6 };
   }
   const rows = [];
   if (!hit) try { for (let page = 1; page <= 3; page++) { const a = await stGw(env, remoteFetch, 'address', { id: o.pay_to, page }); if (!Array.isArray(a.history)) break; rows.push(...a.history); if (page >= (a.pages || 1) || (a.history.at(-1)?.height ?? 0) <= o.tip_at_create) break; } }
   catch { return o; }
-  if (!hit && o.paid_txid) { const r = rows.find(x => x.txid === o.paid_txid); if (r) { const c = Number(r.confirmations) || 0; if (c !== o.confirmations) { await db.prepare('UPDATE st_orders SET confirmations=?, updated=? WHERE id=?').bind(c, now, o.id).run(); o.confirmations = c; } } return o; }
-  if (!hit) hit = stFindPayment(rows, o);
-  if (!hit) { if (o.status === 'awaiting' && now > o.expires + lateMs) await stExpire(db, o, now); return o; }
-  const late = o.status === 'expired' ? 1 : 0;
+  if (!hit && o.paid_txid) { const r = rows.find(x => x.txid === o.paid_txid); if (r) { const c = Number(r.confirmations) || 0; if (c !== o.confirmations) { await db.prepare('UPDATE st_orders SET confirmations=?, updated=? WHERE id=?').bind(c, now, o.id).run(); o.confirmations = c; } }
+    if (watchExtra) await stScanExtra(db, o, rows, micros, now);
+    return o; }
+  if (!hit) { const used = new Set(); for (const r of rows) if (micros.includes(String(r.receivedMicro)) && await db.prepare('SELECT 1 FROM st_orders WHERE paid_txid=? AND id<>?').bind(r.txid, o.id).first()) used.add(r.txid);
+    hit = stFindPayment(rows, o, micros, used); }
+  if (!hit) {
+    if (o.status !== 'awaiting' || now <= o.expires + lateMs) return o;
+    if (o.claimed_txid && now <= o.expires + lateMs + STORES.LATE_MS) { let pend = false; try { pend = !!(await stGw(env, remoteFetch, 'tx', { id: o.claimed_txid })).pending; } catch { return o; }
+      if (pend) { if (!ps?.seen_at) { await stPayStateSet(db, o.id, { seen_txid: o.claimed_txid, seen_at: now }); await stEvent(db, o.id, 'system', 'status', 'Your payment is waiting for a block. The item stays reserved for you until it confirms.', now); } return o; } }
+    await stExpire(db, o, now); return o; }
+  const late = ['expired', 'cancelled'].includes(o.status) ? 1 : 0;
   try {
-    const r = await db.prepare(`UPDATE st_orders SET status=?, paid_txid=?, paid_height=?, confirmations=?, late=?, paid_at=?, updated=? WHERE id=? AND status IN ('awaiting','expired')`)
+    const r = await db.prepare(`UPDATE st_orders SET status=?, paid_txid=?, paid_height=?, confirmations=?, late=?, paid_at=?, updated=? WHERE id=? AND status IN ('awaiting','expired','cancelled') AND paid_txid IS NULL`)
       .bind(o.kind === 'digital' ? 'delivered' : 'paid', hit.txid, hit.height, Number(hit.confirmations) || 1, late, now, now, o.id).run();
     if (!r.meta?.changes) return o;
   } catch { await stEvent(db, o.id, 'system', 'note', 'A payment was seen, but that transaction already paid another order.', now); return o; }
   await stEvent(db, o.id, 'system', 'status', `${o.asset && o.asset !== 'NOID' ? PAY_ASSETS[o.asset].name + ' payment confirmed by two independent sources' : 'Payment received'} in block ${hit.height}${late ? ' (after the price hold ended)' : ''}.`, now);
-  if (late) { const r = await db.prepare('UPDATE st_listings SET qty=qty-? WHERE id=? AND (qty IS NULL OR qty>=?)').bind(o.qty, o.listing_id, o.qty).run();
-    if (!r.meta?.changes) { await db.prepare('UPDATE st_orders SET late=2 WHERE id=?').bind(o.id).run(); await stEvent(db, o.id, 'system', 'status', 'Paid after the item sold out. The seller must refund this payment from their wallet.', now); }
+  if (late) {
+    const held = ps?.hold_qty > 0 && (await db.prepare('UPDATE st_paystate SET hold_qty=0 WHERE order_id=? AND hold_qty>0').bind(o.id).run()).meta?.changes;
+    const r = held ? { meta: { changes: 1 } } : await db.prepare('UPDATE st_listings SET qty=qty-? WHERE id=? AND (qty IS NULL OR qty>=?)').bind(o.qty, o.listing_id, o.qty).run();
+    if (!r.meta?.changes) { await db.prepare('UPDATE st_orders SET late=2 WHERE id=?').bind(o.id).run(); await stEvent(db, o.id, 'system', 'status', 'Paid after the item sold out. The seller must refund this payment from their wallet.', now);
+      await stOwe(db, { ...o, paid_txid: hit.txid }, hit.txid, o.asset && o.asset !== 'NOID' ? o.micro : (rows.find(x => x.txid === hit.txid)?.receivedMicro ?? o.micro), hit.height, 'soldout', now); }
     if (o.coupon_id) await db.prepare('UPDATE st_coupons SET uses=uses+1 WHERE id=?').bind(o.coupon_id).run(); }
   await db.prepare('UPDATE st_listings SET sold=sold+? WHERE id=?').bind(o.qty, o.listing_id).run();
   if (o.kind === 'physical') { const hd = (await db.prepare('SELECT handling_days FROM st_listings WHERE id=?').bind(o.listing_id).first())?.handling_days || 3; const by = now + (hd + 2) * 86400_000; await db.prepare('UPDATE st_orders SET ship_by=? WHERE id=?').bind(by, o.id).run(); await stEvent(db, o.id, 'system', 'status', `The seller must ship by ${new Date(by).toISOString().slice(0, 10)} with tracking.`, now); }
-  await db.prepare("UPDATE st_listings SET status='sold' WHERE id=? AND qty=0 AND NOT EXISTS (SELECT 1 FROM st_orders WHERE listing_id=? AND status IN ('awaiting','requested','accepted'))").bind(o.listing_id, o.listing_id).run();
+  await db.prepare("UPDATE st_listings SET status='sold' WHERE id=? AND qty=0 AND NOT EXISTS (SELECT 1 FROM st_orders WHERE listing_id=? AND status IN ('awaiting','requested','accepted')) AND NOT EXISTS (SELECT 1 FROM st_paystate WHERE hold_listing=? AND hold_qty>0)").bind(o.listing_id, o.listing_id, o.listing_id).run();
   if (o.kind === 'digital') await stEvent(db, o.id, 'system', 'status', 'The download or code is now shown to the buyer.', now);
-  return await db.prepare('SELECT * FROM st_orders WHERE id=?').bind(o.id).first();
+  const done = await db.prepare('SELECT * FROM st_orders WHERE id=?').bind(o.id).first();
+  if (stDirectNoid(done)) await stScanExtra(db, done, rows, micros, now);
+  return done;
 }
 const stLastMaint = new WeakMap();
 async function stMaintain(db, env, remoteFetch, now) {
@@ -1114,6 +1401,12 @@ async function stMaintain(db, env, remoteFetch, now) {
   await stEnforce(db, now);
   const stale = (await db.prepare("SELECT * FROM st_orders WHERE status='awaiting' AND expires<? AND (accepted_at IS NULL OR accepted_at<?) ORDER BY expires LIMIT 10").bind(now - STORES.LATE_MS, now - ACCEPT_MS).all()).results || [];
   for (const o of stale) await stCheck(db, env, remoteFetch, o, now, true);
+  await stReleaseHolds(db, now);
+  for (const o of (await db.prepare("SELECT * FROM st_orders WHERE ((status IN ('expired','cancelled') AND created>? AND paid_txid IS NULL) OR (paid_txid IS NOT NULL AND paid_at>? AND escrow_open IS NULL AND COALESCE(asset,'NOID')='NOID')) AND checked<? ORDER BY checked LIMIT 4").bind(now - STORES.LATE_PAID_MS, now - STORES.LATE_PAID_MS, now - 5 * 60_000).all()).results || []) await stCheck(db, env, remoteFetch, o, now, true);
+  for (const x of (await db.prepare("SELECT * FROM st_extra WHERE state='owed' AND due<? LIMIT 50").bind(now).all()).results || []) {
+    await db.prepare("UPDATE st_extra SET state='late' WHERE txid=? AND state='owed'").bind(x.txid).run();
+    await stEvent(db, x.order_id, 'system', 'status', 'The seller did not send back the extra payment within 5 days. It now counts as a problem against the seller, and Parano1d World reviews it.', now); }
+  await db.prepare("UPDATE st_users SET paused=1, pause_reason='extra payments not refunded' WHERE paused=0 AND id IN (SELECT seller_id FROM st_extra WHERE state='late' GROUP BY seller_id HAVING COUNT(*)>=2)").run();
   const waiting = (await db.prepare("SELECT * FROM st_orders WHERE status IN ('requested','accepted') AND expires<? LIMIT 20").bind(now).all()).results || [];
   for (const o of waiting) await stExpire(db, o, now, o.status === 'requested' ? 'The seller didn\u2019t answer within 24 hours, so the order was closed. Nothing was charged.' : 'The order wasn\u2019t paid within 24 hours of the seller accepting, so it was closed. Nothing was charged.');
   await stRemind(db, now);
@@ -1130,14 +1423,28 @@ async function stNewSession(db, k, userId, now) { const token = stRand(32); awai
 const stAuthOk = a => typeof a === 'string' && /^[a-f0-9]{64}$/.test(a);
 async function stRecoveryCodes(k, userId) { const codes = Array.from({ length: 8 }, () => stRand(12).replace(/[-_]/g, 'z').slice(0, 12).toUpperCase().replace(/(.{4})(?=.)/g, '$1-')); return { codes, macs: await Promise.all(codes.map(c => stMac(k, 'recovery|' + userId + '|' + c))) }; }
 const stStoreOut = s => ({ slug: s.slug, name: s.name, tagline: s.tagline || '', about: s.about || '', policies: s.policies || '', links: JSON.parse(s.links || '[]'), logo: s.logo, banner: s.banner, sale: s.sale_pct ? { pct: s.sale_pct, start: s.sale_start, end: s.sale_end } : null, status: s.status, created: s.created });
-function stAccepts(u) { const w = JSON.parse(u.wallets || '{}'); let off = []; try { off = JSON.parse(u.accept_off || '[]'); } catch {}
-  return ['NOID', ...['BTC', 'ETH', 'USDT', 'ZEC'].filter(x => w[x === 'USDT' ? 'ETH' : x] && !off.includes(x))]; }
-const ST_BUYER_ASSETS = ['NOID', 'BTC', 'ETH', 'USDT', 'ZEC'];
+function stAccepts() { return ['NOID']; }
+const ST_BUYER_ASSETS = ['NOID'];
+const ST_NOID_ONLY = 'The market takes NOID only.';
 async function stBuyerWallets(k, u) { const v = u.buyer_wallets ? await stOpen(k, u.buyer_wallets) : null; return Array.isArray(v) ? v : []; }
+const ALERT_WORD = { message: 'New message', tracking: 'Tracking update', status: 'Order update', note: 'Order update' };
+export async function stAlerts(db, u, now, since = 0) {
+  const open = await stOpenWithOwed(db, u.id);
+  const items = []; for (const o of open) { const isS = o.seller_id === u.id, n = stNeed(o, isS, now); if (n) items.push({ id: o.id, title: o.title, need: n, role: isS ? 'seller' : 'buyer', due: isS && o.status === 'paid' ? o.ship_by || null : null }); }
+  const after = Math.max(Number(since) || 0, now - 7 * 86400_000);
+  const ev = (await db.prepare("SELECT e.id, e.order_id, e.at, e.who, e.kind, e.text, o.title, o.seller_id, o.buyer_id FROM st_events e JOIN st_orders o ON o.id=e.order_id WHERE (o.buyer_id=? OR o.seller_id=?) AND e.at>? ORDER BY e.at DESC LIMIT 30").bind(u.id, u.id, after).all()).results || [];
+  const events = ev.map(e => { const role = e.seller_id === u.id ? 'seller' : 'buyer'; if (e.who === role) return null;
+    const word = e.kind === 'status' && /^(?:Paid\b|Payment received)/i.test(e.text) ? (role === 'seller' ? 'New paid order' : 'Payment confirmed') : e.kind === 'status' && /shipped/i.test(e.text) ? 'Shipped' : e.kind === 'status' && /delivered/i.test(e.text) ? 'Delivered' : ALERT_WORD[e.kind] || 'Order update';
+    return { id: e.id, orderId: e.order_id, title: e.title, role, label: word, at: e.at }; }).filter(Boolean);
+  const newOrders = (await db.prepare("SELECT id, title, created FROM st_orders WHERE seller_id=? AND created>? AND status NOT IN ('expired','cancelled') ORDER BY created DESC LIMIT 10").bind(u.id, after).all()).results || [];
+  for (const o of newOrders) events.push({ id: 'o' + o.id, orderId: o.id, title: o.title, role: 'seller', label: 'New order', at: o.created });
+  events.sort((a, b) => b.at - a.at);
+  return { at: now, needs: { buyer: items.filter(i => i.role === 'buyer').length, seller: items.filter(i => i.role === 'seller').length }, items: items.slice(0, 20), events: events.slice(0, 30), link: 'https://parano1dworld.com/#Stores/orders' };
+}
 async function stMe(db, u, now, k, env = null) {
   const store = await db.prepare('SELECT * FROM st_stores WHERE owner_id=?').bind(u.id).first();
   const rec = await db.prepare("SELECT due FROM st_recover WHERE user_id=? AND state='waiting'").bind(u.id).first();
-  const open = (await db.prepare("SELECT * FROM st_orders WHERE (buyer_id=? OR seller_id=?) AND status NOT IN ('expired','cancelled','declined','completed') ORDER BY updated DESC LIMIT 200").bind(u.id, u.id).all()).results || [];
+  const open = await stOpenWithOwed(db, u.id);
   const needs = { buyer: [], seller: [] };
   for (const o of open) { const isS = o.seller_id === u.id, n = stNeed(o, isS, now); if (n) (isS ? needs.seller : needs.buyer).push({ id: o.id, title: o.title, need: n }); }
   return { user: { username: u.username, displayName: u.display_name, anonymous: !!u.anonymous, publicName: stPublicName(u), totpOn: !!u.totp_on, terms: u.terms >= STORES.TERMS, shipFrom: u.ship_from, payout: u.payout, payoutPending: u.payout_pending, payoutDue: u.payout_due, taxOn: !!u.tax_on, taxBp: u.tax_bp, taxRegion: u.tax_region, verified: !!u.verified, suspended: !!u.suspended,
@@ -1156,7 +1463,7 @@ async function stImagesOk(db, ids, ownerId) {
   for (const id of ids) { if (!/^[A-Za-z0-9]{12}$/.test(String(id))) throw new Error('A picture is not valid.'); const r = await db.prepare('SELECT 1 FROM st_images WHERE id=? AND owner_id=?').bind(id, ownerId).first(); if (!r) throw new Error('A picture is missing. Upload it again.'); out.push(String(id)); }
   return out;
 }
-const ST_KEYLIKE = new Set(['auth', 'newAuth', 'txid', 'nftCollection', 'data', 'id', 'orderId', 'listingId']);
+const ST_KEYLIKE = new Set(['auth', 'newAuth', 'txid', 'extra', 'nftCollection', 'data', 'id', 'orderId', 'listingId']);
 export function stHasSecret(b, depth = 0) {
   if (depth > 3 || !b || typeof b !== 'object') return false;
   for (const [key, v] of Object.entries(b)) {
@@ -1170,11 +1477,10 @@ async function stPayFrom(k, me, asset, id) { if (!id) return null; const w = (aw
 async function stCreateExternal({ db, k, me, l, seller, q, qty, ship, asset, payTo, payFrom, env, remoteFetch, now }) {
   if (!payTo) throw new Error('This seller does not take that asset.');
   const usd = await assetPrice(asset, remoteFetch, now);
-  let units = null; for (let i = 0; i < 12 && !units; i++) { const m = assetAmount(asset, q.total, usd, crypto.getRandomValues(new Uint32Array(1))[0]).toString(); if (!(await db.prepare("SELECT 1 FROM st_orders WHERE pay_to=? AND micro=? AND status IN ('awaiting','expired') AND created>?").bind(payTo, m, now - STORES.LATE_PAID_MS).first())) units = m; }
-  if (!units) throw new Error('This seller is very busy. Try again in a minute.');
-  if (l.qty !== null) { const r = await db.prepare('UPDATE st_listings SET qty=qty-? WHERE id=? AND qty>=?').bind(qty, l.id, qty).run(); if (!r.meta?.changes) throw new Error('Just sold. This item is no longer available.'); }
-  if (q.coupon) { const r = await db.prepare('UPDATE st_coupons SET uses=uses+1 WHERE id=? AND (max_uses IS NULL OR uses<max_uses)').bind(q.coupon.id).run(); if (!r.meta?.changes) { if (l.qty !== null) await db.prepare('UPDATE st_listings SET qty=qty+? WHERE id=?').bind(qty, l.id).run(); throw new Error('That coupon has run out.'); } }
   const id = 'S' + stId().toUpperCase().slice(0, 11);
+  const units = await stPickFree(db, payTo, stAmountUntil(now + STORES.HOLD_MS, PAY_ASSETS[asset].late), id, now, t => assetAmount(asset, q.total, usd, t - 1).toString());
+  if (l.qty !== null) { const r = await db.prepare('UPDATE st_listings SET qty=qty-? WHERE id=? AND qty>=?').bind(qty, l.id, qty).run(); if (!r.meta?.changes) throw new Error((await db.prepare("SELECT 1 FROM st_listings WHERE id=? AND status='active' AND qty=0").bind(l.id).first()) ? 'Reserved: someone is paying for the last one. If their payment doesn\u2019t arrive within the hour, it comes back on sale.' : 'Just sold. This item is no longer available.'); }
+  if (q.coupon) { const r = await db.prepare('UPDATE st_coupons SET uses=uses+1 WHERE id=? AND (max_uses IS NULL OR uses<max_uses)').bind(q.coupon.id).run(); if (!r.meta?.changes) { if (l.qty !== null) await db.prepare('UPDATE st_listings SET qty=qty+? WHERE id=?').bind(qty, l.id).run(); throw new Error('That coupon has run out.'); } }
   await db.prepare(`INSERT INTO st_orders (id, listing_id, seller_id, buyer_id, title, kind, cond, qty, unit_cents, was_cents, coupon_id, discount_cents, ship_cents, tax_cents, total_cents, cap_cents, counts_cap, asset, micro, pay_to, noid_usd, tip_at_create, status, ship_enc, ship_region, ship_country, digital_snap, pay_from, created, expires, updated)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,0,'awaiting',?,?,?,?,?,?,?,?)`).bind(id, l.id, seller.id, me.id, l.title, l.kind, l.cond, qty, q.unit, q.was, q.coupon?.id || null, q.discount, q.shipCents, q.tax, q.total, q.capCents, q.countsCap ? 1 : 0,
     asset, units, payTo, usd, ship ? await stSeal(k, ship) : null, ship?.region || null, ship?.country || null, l.digital_enc || null, payFrom || null, now, now + STORES.HOLD_MS, now).run();
@@ -1222,6 +1528,13 @@ export async function storesApi(request, u, env, remoteFetch, now = Date.now()) 
   const db = await stDb(env).catch(() => null), k = await stKeys(env);
   if (!db || !k) return stErr('Stores open soon.', 200, { closed: true });
   if (path.startsWith('owner/')) return stOwnerApi(request, path.slice(6), env, db, k, now);
+  if (path === 'alerts/feed' && request.method === 'GET') {
+    const m = (request.headers.get('authorization') || '').match(/^Bearer (p1wa_[A-Za-z0-9_-]{40,64})$/); if (!m) return stErr('Alert key required', 401);
+    const key = await db.prepare('SELECT a.id kid, u.* FROM st_alert_keys a JOIN st_users u ON u.id=a.user_id WHERE a.hash=?').bind(await stMac(k, 'alerts|' + m[1])).first();
+    if (!key || key.suspended) return stErr('This alert link was removed. Link the extension again from the market account page.', 401, { revoked: true });
+    await db.prepare('UPDATE st_alert_keys SET last_seen=? WHERE id=?').bind(now, key.kid).run();
+    return stOk(await stAlerts(db, key, now, stInt(u.searchParams.get('since') || 0, 0, 9e15) || 0));
+  }
   if (request.method === 'GET') {
     if (!STORE_GET.has(path)) return stErr('Not found', 404);
     if (path !== 'img' && request.headers.get('sec-fetch-site') === 'cross-site') return stErr('Same-origin requests only', 403);
@@ -1253,20 +1566,35 @@ async function stPublicGet(path, u, db, now) {
   const sellerOf = id => db.prepare('SELECT id, username, display_name, anonymous, verified, ship_from, suspended, paused, returns, escrow_on FROM st_users WHERE id=?').bind(id).first();
   if (path === 'home' || path === 'search') {
     const page = stInt(q.get('page') || 1, 1, 50) || 1, cat = q.get('cat') || '', kind = q.get('kind') || '', term = stClean(q.get('q') || '', 60).toLowerCase();
-    let sql = "SELECT l.*, s.slug s_slug, s.name s_name, s.sale_pct s_sale_pct, s.sale_start s_sale_start, s.sale_end s_sale_end, s.status s_status FROM st_listings l JOIN st_users u ON u.id=l.seller_id LEFT JOIN st_stores s ON s.owner_id=l.seller_id AND l.in_store=1 WHERE l.status='active' AND (l.qty IS NULL OR l.qty>0) AND u.suspended=0 AND u.paused=0";
-    const args = [];
-    if (STORE_CATEGORIES.includes(cat)) { sql += ' AND l.category=?'; args.push(cat); }
+    const RATING = '(SELECT AVG(r.stars) FROM st_reviews r WHERE r.seller_id=l.seller_id AND r.hidden=0)', NREV = '(SELECT COUNT(*) FROM st_reviews r WHERE r.seller_id=l.seller_id AND r.hidden=0)';
+    let sql = `SELECT l.*, s.slug s_slug, s.name s_name, s.sale_pct s_sale_pct, s.sale_start s_sale_start, s.sale_end s_sale_end, s.status s_status, u.escrow_on u_escrow, u.verified u_verified, ${RATING} u_avg, ${NREV} u_nrev FROM st_listings l JOIN st_users u ON u.id=l.seller_id LEFT JOIN st_stores s ON s.owner_id=l.seller_id AND l.in_store=1 WHERE l.status='active' AND (l.qty IS NULL OR l.qty>0) AND u.suspended=0 AND u.paused=0`;
+    const args = [], cw = stCategoryWhere(cat);
+    if (cw) { sql += cw.sql; args.push(...cw.args); }
     if (['physical', 'digital', 'nft'].includes(kind)) { sql += ' AND l.kind=?'; args.push(kind); }
     if (term) { sql += " AND (lower(l.title) LIKE ? ESCAPE '!' OR lower(l.description) LIKE ? ESCAPE '!')"; const t = '%' + term.replace(/[!%_]/g, m => '!' + m) + '%'; args.push(t, t); }
-    sql += ' ORDER BY l.created DESC LIMIT 25 OFFSET ?'; args.push((page - 1) * 24);
+    const cents = k => /^\d{1,9}$/.test(q.get(k) || '') ? stInt(q.get(k), 0, STORES.MAX_CENTS) : null, minc = cents('minc'), maxc = cents('maxc');
+    if (minc !== null) { sql += ' AND l.price_cents>=?'; args.push(minc); }
+    if (maxc !== null) { sql += ' AND l.price_cents<=?'; args.push(maxc); }
+    const conds = String(q.get('cond') || '').split(',').filter(c => ['new', 'like', 'used'].includes(c));
+    if (conds.length) { sql += ` AND l.kind='physical' AND l.cond IN (${conds.map(() => '?').join(',')})`; args.push(...conds); }
+    if (q.get('prot') === '1') sql += ' AND u.escrow_on=1';
+    if (q.get('ver') === '1') sql += ' AND u.verified=1';
+    if (q.get('stars') === '4') sql += ` AND ${RATING}>=4`;
+    const sort = { plo: 'l.price_cents ASC, l.created DESC', phi: 'l.price_cents DESC, l.created DESC', top: 'l.sold DESC, l.views DESC, l.created DESC' }[q.get('sort')] || 'l.created DESC';
+    sql += ` ORDER BY ${sort} LIMIT 25 OFFSET ?`; args.push((page - 1) * 24);
     const rows = (await db.prepare(sql).bind(...args).all()).results || [];
-    const listings = rows.slice(0, 24).map(l => stListingOut(l, l.s_slug && l.s_status === 'open' ? { slug: l.s_slug, name: l.s_name, sale_pct: l.s_sale_pct, sale_start: l.s_sale_start, sale_end: l.s_sale_end } : null, now));
-    let stores = [];
+    const outOf = l => ({ ...stListingOut(l, l.s_slug && l.s_status === 'open' ? { slug: l.s_slug, name: l.s_name, sale_pct: l.s_sale_pct, sale_start: l.s_sale_start, sale_end: l.s_sale_end } : null, now), protectedPay: !!l.u_escrow, verified: !!l.u_verified, rating: l.u_nrev ? { avg: Math.round(l.u_avg * 10) / 10, count: l.u_nrev } : null });
+    const listings = rows.slice(0, 24).map(outOf);
+    let stores = [], trending = [], catCounts = {};
     if (path === 'home') {
       const sr = (await db.prepare("SELECT s.*, (SELECT COUNT(*) FROM st_listings l WHERE l.seller_id=s.owner_id AND l.status='active' AND (l.qty IS NULL OR l.qty>0) AND l.in_store=1) items, (SELECT COUNT(*) FROM st_reviews r WHERE r.seller_id=s.owner_id AND r.hidden=0) nrev, (SELECT AVG(stars) FROM st_reviews r WHERE r.seller_id=s.owner_id AND r.hidden=0) avg FROM st_stores s JOIN st_users u ON u.id=s.owner_id WHERE s.status='open' AND u.suspended=0 AND u.paused=0 ORDER BY nrev DESC, s.updated DESC LIMIT 12").all()).results || [];
       stores = sr.filter(s => s.items > 0).map(s => ({ ...stStoreOut(s), items: s.items, rating: { count: s.nrev, avg: s.nrev ? Math.round(s.avg * 10) / 10 : null } }));
+      const tr = (await db.prepare(`SELECT l.*, s.slug s_slug, s.name s_name, s.sale_pct s_sale_pct, s.sale_start s_sale_start, s.sale_end s_sale_end, s.status s_status, u.escrow_on u_escrow, u.verified u_verified, ${RATING} u_avg, ${NREV} u_nrev FROM st_listings l JOIN st_users u ON u.id=l.seller_id LEFT JOIN st_stores s ON s.owner_id=l.seller_id AND l.in_store=1 WHERE l.status='active' AND (l.qty IS NULL OR l.qty>0) AND u.suspended=0 AND u.paused=0 AND l.created>? ORDER BY l.sold DESC, l.views DESC, l.created DESC LIMIT 8`).bind(now - 7 * 86400_000).all()).results || [];
+      trending = tr.map(outOf);
+      for (const r of (await db.prepare("SELECT l.category c, COUNT(*) n FROM st_listings l JOIN st_users u ON u.id=l.seller_id WHERE l.status='active' AND (l.qty IS NULL OR l.qty>0) AND u.suspended=0 AND u.paused=0 GROUP BY l.category").all()).results || []) {
+        const g = String(r.c || '').split(' › ')[0], group = STORE_LEGACY_GROUP[g] || g; catCounts[group] = (catCounts[group] || 0) + r.n; }
     }
-    return stOk({ listings, more: rows.length > 24, stores, categories: STORE_CATEGORIES });
+    return stOk({ listings, more: rows.length > 24, stores, trending, catCounts, categories: STORE_CATEGORIES, taxonomy: STORE_TAXONOMY });
   }
   if (path === 'store') {
     const slug = q.get('slug') || ''; if (!/^[a-z0-9-]{3,32}$/i.test(slug)) return stErr('Store not found', 404);
@@ -1288,7 +1616,7 @@ async function stPublicGet(path, u, db, now) {
     const s = l.in_store ? await db.prepare("SELECT * FROM st_stores WHERE owner_id=? AND status='open'").bind(l.seller_id).first() : null;
     await db.prepare('UPDATE st_listings SET views=views+1 WHERE id=?').bind(id).run();
     const reviews = (await db.prepare('SELECT stars, text, created, reply, (SELECT o.escrow_state FROM st_orders o WHERE o.id=st_reviews.order_id) esc FROM st_reviews WHERE listing_id=? AND hidden=0 ORDER BY created DESC LIMIT 10').bind(id).all()).results || [];
-    return stOk({ listing: { ...stListingOut(l, s, now, seller), sold: l.status === 'sold' || l.qty === 0, paused: !!seller.paused, handlingDays: l.handling_days, protectedPay: !!seller.escrow_on && l.kind !== 'nft' }, rating: await stRatings(db, l.seller_id), trust: await stTrust(db, l.seller_id, now), reviews });
+    return stOk({ listing: { ...stListingOut(l, s, now, seller), sold: l.status === 'sold' || (l.qty === 0 && l.status !== 'active'), reserved: l.qty === 0 && l.status === 'active', paused: !!seller.paused, handlingDays: l.handling_days, protectedPay: !!seller.escrow_on && l.kind !== 'nft' }, rating: await stRatings(db, l.seller_id), trust: await stTrust(db, l.seller_id, now), reviews });
   }
   if (path === 'reviews') {
     const user = q.get('seller') || ''; const seller = /^[a-z0-9_]{3,24}$/i.test(user) ? await db.prepare('SELECT id FROM st_users WHERE username=?').bind(user).first() : null; if (!seller) return stErr('Seller not found', 404);
@@ -1299,6 +1627,7 @@ async function stPublicGet(path, u, db, now) {
   return stErr('Not found', 404);
 }
 async function stOrderOut(db, k, o, viewer, now = Date.now()) {
+  await stMarkOwed(db, [o]);
   const isSeller = viewer.id === o.seller_id, isBuyer = viewer.id === o.buyer_id;
   const events = (await db.prepare('SELECT at, who, kind, text FROM st_events WHERE order_id=? ORDER BY at, id').bind(o.id).all()).results || [];
   const l = await db.prepare('SELECT digital_enc, images FROM st_listings WHERE id=?').bind(o.listing_id).first();
@@ -1324,6 +1653,12 @@ async function stOrderOut(db, k, o, viewer, now = Date.now()) {
     protectedPending: ['requested', 'accepted'].includes(o.status),
     escrow: o.escrow_open ? { refundReady: now >= escrowDeadlineAt(o), buyer: (isSeller || isBuyer) ? o.escrow_buyer : null, by: o.escrow_by || null, releaseReady: ['delivered', 'completed'].includes(o.status) || o.kind !== 'physical', address: o.pay_to, openingHex: o.escrow_open, deadline: o.escrow_deadline, deadlineAt: escrowDeadlineAt(o), reserveMicro: o.escrow_reserve, state: o.escrow_state, txid: o.escrow_txid, doneAt: o.escrow_done_at || null, seller: (await db.prepare('SELECT payout FROM st_users WHERE id=?').bind(o.seller_id).first())?.payout || null } : null, shipBy: o.ship_by, lateShip: !!o.late_ship, problem: o.problem_state ? { kind: o.problem_kind, state: o.problem_state, due: o.problem_due, refundTo: (isSeller || isBuyer) ? o.refund_to : null, refundTxid: o.refund_txid } : null,
     refundTo: (isSeller || isBuyer) ? o.refund_to || null : null,
+    holdEnded: o.status === 'awaiting' && now > o.expires, serverNow: now,
+    payOpen: isBuyer && o.status === 'awaiting' && now <= o.expires && !o.claimed_txid && !o.paid_txid && !(o.escrow_open && o.accepted_at && now > o.accepted_at + ACCEPT_MS),
+    rehold: isBuyer && o.status === 'awaiting' && now > o.expires && !o.escrow_open && (!o.asset || o.asset === 'NOID') && !o.claimed_txid && !o.paid_txid,
+    reserved: ['expired', 'cancelled'].includes(o.status) && !o.paid_txid ? !!(await stPayState(db, o.id))?.hold_qty : false,
+    extras: (isSeller || isBuyer) ? ((await db.prepare('SELECT txid, micro, height, refund_to, why, state, refund_txid, due, refunded_at FROM st_extra WHERE order_id=? ORDER BY created').bind(o.id).all()).results || [])
+      .map(x => ({ txid: x.txid, micro: x.micro, amount: o.asset && o.asset !== 'NOID' ? formatAsset(o.asset, x.micro) : null, height: x.height, refundTo: x.refund_to, why: x.why, state: x.state, refundTxid: x.refund_txid, due: x.due, refundedAt: x.refunded_at })) : [],
     payable: isBuyer && (o.status === 'accepted' || (o.status === 'awaiting' && !!o.escrow_open && now > o.expires && !o.claimed_txid && !o.paid_txid && (!o.accepted_at || now < o.accepted_at + ACCEPT_MS))),
     canReport: isBuyer && !!o.paid_txid && !o.problem_state && !['refunded', 'completed'].includes(o.status) && (o.kind !== 'physical' || o.status !== 'paid' || (o.ship_by && now > o.ship_by)) && (!o.delivered_at || now < o.delivered_at + TRACK.OK_WINDOW_MS),
     events, review: review ? { stars: review.stars, text: review.text || '', created: review.created, reply: review.reply || '' } : null,
@@ -1408,6 +1743,14 @@ async function stPost(path, b, request, env, remoteFetch, db, k, now) {
   const fresh = async () => stMe(db, await db.prepare('SELECT * FROM st_users WHERE id=?').bind(me.id).first(), now, k, env);
   if (path === 'logout') { await db.prepare('DELETE FROM st_sessions WHERE hash=?').bind(me.sessionHash).run(); return stOk({}, 200, stCookie('x'.repeat(43), 0)); }
   if (path === 'me') return stOk(await stMe(db, me, now, k, env));
+  if (path === 'alerts') return stOk(await stAlerts(db, me, now, stInt(b.since ?? 0, 0, 9e15) || 0));
+  if (path === 'alerts/key') {
+    const n = await db.prepare('SELECT COUNT(*) n FROM st_alert_keys WHERE user_id=?').bind(me.id).first(); if ((n?.n || 0) >= 5) throw new Error('You already have 5 alert links. Remove one first.');
+    const token = 'p1wa_' + stRand(32), id = stId();
+    await db.prepare('INSERT INTO st_alert_keys (id, user_id, hash, label, created) VALUES (?,?,?,?,?)').bind(id, me.id, await stMac(k, 'alerts|' + token), stClean(b.label || 'Chrome extension', 40) || 'Chrome extension', now).run();
+    return stOk({ id, token }); }
+  if (path === 'alerts/keys') return stOk({ keys: ((await db.prepare('SELECT id, label, created, last_seen FROM st_alert_keys WHERE user_id=? ORDER BY created DESC').bind(me.id).all()).results || []).map(x => ({ id: x.id, label: x.label, created: x.created, lastSeen: x.last_seen })) });
+  if (path === 'alerts/revoke') { await db.prepare('DELETE FROM st_alert_keys WHERE id=? AND user_id=?').bind(String(b.id || ''), me.id).run(); return stOk({}); }
   if (path === 'totp-setup') {
     if (me.totp_on) throw new Error('The authenticator is already on.');
     const s = b32encode(crypto.getRandomValues(new Uint8Array(20)));
@@ -1446,7 +1789,7 @@ async function stPost(path, b, request, env, remoteFetch, db, k, now) {
     return stOk(await fresh());
   }
   if (path === 'wallets') {
-    const asset = ['BTC', 'ETH', 'ZEC'].includes(b.asset) ? b.asset : null; if (!asset) throw new Error('Choose BTC, ETH (also receives USDT) or ZEC.');
+    const asset = null; if (!asset) throw new Error(ST_NOID_ONLY);
     if (!me.totp_on || !(await stTotpOk(k, db, me, b.code, now))) throw new Error('Enter a current authenticator code.');
     const cur = JSON.parse(me.wallets || '{}'), next = { ...cur };
     if (b.remove === true) delete next[asset]; else { const a = await payAddressOk(asset, b.address); if (!a) throw new Error(asset === 'ZEC' ? 'Enter a transparent Zcash address (t1… or t3…). Shielded addresses can\u2019t be checked.' : 'That address is not valid (its checksum doesn\u2019t match). Copy it from your wallet again.'); next[asset] = a; }
@@ -1455,14 +1798,14 @@ async function stPost(path, b, request, env, remoteFetch, db, k, now) {
     return stOk(await fresh());
   }
   if (path === 'accept') {
-    const asset = ['BTC', 'ETH', 'USDT', 'ZEC'].includes(b.asset) ? b.asset : null; if (!asset) throw new Error('Choose a payment method.');
+    const asset = null; if (!asset) throw new Error(ST_NOID_ONLY);
     let off = []; try { off = JSON.parse(me.accept_off || '[]'); } catch {} off = off.filter(x => x !== asset); if (b.on === false) off.push(asset);
     await db.prepare('UPDATE st_users SET accept_off=? WHERE id=?').bind(JSON.stringify(off), me.id).run(); return stOk(await fresh());
   }
   if (path === 'buyer-wallets') {
     let list = await stBuyerWallets(k, me);
     if (b.remove) list = list.filter(x => x.id !== String(b.remove));
-    else { const asset = ST_BUYER_ASSETS.includes(b.asset) ? b.asset : null; if (!asset) throw new Error('Choose a currency.');
+    else { const asset = ST_BUYER_ASSETS.includes(b.asset || 'NOID') ? 'NOID' : null; if (!asset) throw new Error(ST_NOID_ONLY);
       if (stHasSecret(b.label) || stHasSecret(b.address)) throw new Error('Never enter a recovery key or phrase here. Only a receiving address.');
       const a = asset === 'NOID' ? stAddr(String(b.address || '').trim().toLowerCase()) : await payAddressOk(asset === 'USDT' ? 'ETH' : asset, b.address);
       if (!a) throw new Error(asset === 'ZEC' ? 'Enter a transparent Zcash address (t1… or t3…).' : 'That address is not valid (its checksum doesn\u2019t match). Copy it from your wallet again.');
@@ -1496,15 +1839,16 @@ async function stPost(path, b, request, env, remoteFetch, db, k, now) {
     const out = { subtotalCents: q.subtotal, unitCents: q.unit, wasCents: q.was, sale: q.sale, discountCents: q.discount, shipCents: q.shipCents, taxCents: q.tax, totalCents: q.total };
     if (path === 'order/create') await stSellerCanTake(db, seller, q.total, now);
     const wallets = JSON.parse(seller.wallets || '{}'), accepts = stAccepts(seller);
-    const asset = accepts.includes(b.asset) ? b.asset : 'NOID';
+    if (b.asset && b.asset !== 'NOID') throw new Error(ST_NOID_ONLY);
+    const asset = 'NOID';
     if (path === 'order/quote') { let noid = null, approx = null; try { const usd = await stPrice(env, remoteFetch, now); noid = Math.round(q.total / 100 / usd * 1e6); } catch {}
       if (asset !== 'NOID') try { approx = formatAsset(asset, assetAmount(asset, q.total, await assetPrice(asset, remoteFetch, now), 0)); } catch {}
       return stOk({ quote: { ...out, approxMicro: noid, accepts, asset, approxAsset: approx, escrow: escrowOn(env) && seller.escrow_on && l.kind !== 'nft' ? { feeReserveMicro: String(ESCROW.MAX_FEE), days: escrowDays(l), sellerAccepts: !seller.escrow_auto, blocked: await stBuyerOverdue(db, me.id, now) } : null } }); }
     if (asset !== 'NOID') return stOk({ order: await stCreateExternal({ db, k, me, l, seller, q, qty, ship, asset, payTo: wallets[asset === 'USDT' ? 'ETH' : asset], payFrom: await stPayFrom(k, me, asset, b.payFrom), env, remoteFetch, now }) });
     const usd = await stPrice(env, remoteFetch, now);
     const tip = (await stGw(env, remoteFetch, 'status')).chain?.height; if (!Number.isInteger(tip)) throw new Error('Our node is restarting. Checkout opens again in a minute.');
-    let micro = await stPickMicro(db, seller.payout, q.total, usd, now);
-    let escw = null, requested = false, buyerAddr = null;
+    const id = 'S' + stId().toUpperCase().slice(0, 11);
+    let micro = '0', escw = null, requested = false, buyerAddr = null;
     if (b.escrow === true) {
       if (!escrowOn(env)) throw new Error('Protected payment isn\u2019t available yet.');
       if (!seller.escrow_on || l.kind === 'nft') throw new Error('This seller doesn\u2019t offer protected payment on this item.');
@@ -1513,11 +1857,11 @@ async function stPost(path, b, request, env, remoteFetch, db, k, now) {
       buyerAddr = stAddr(String(b.buyerAddress || '').trim().toLowerCase()); if (!buyerAddr) throw new Error('Choose the wallet on this device that will pay and release the payment.');
       if (buyerAddr === seller.payout) throw new Error('You can\u2019t use the seller\u2019s own wallet.');
       if (!seller.escrow_auto) requested = true;
-      else { escw = await stLockbox(env, remoteFetch, buyerAddr, seller.payout, l, tip); micro = (BigInt(micro) + BigInt(ESCROW.MAX_FEE)).toString(); }
+      else escw = await stLockbox(env, remoteFetch, buyerAddr, seller.payout, l, tip);
     }
-    if (l.qty !== null) { const r = await db.prepare('UPDATE st_listings SET qty=qty-? WHERE id=? AND qty>=?').bind(qty, l.id, qty).run(); if (!r.meta?.changes) throw new Error('Just sold. This item is no longer available.'); }
+    if (!requested) micro = await stPickMicro(db, escw ? escw.address : seller.payout, q.total, usd, now, id, stAmountUntil(now + STORES.HOLD_MS), escw ? BigInt(ESCROW.MAX_FEE) : 0n);
+    if (l.qty !== null) { const r = await db.prepare('UPDATE st_listings SET qty=qty-? WHERE id=? AND qty>=?').bind(qty, l.id, qty).run(); if (!r.meta?.changes) throw new Error((await db.prepare("SELECT 1 FROM st_listings WHERE id=? AND status='active' AND qty=0").bind(l.id).first()) ? 'Reserved: someone is paying for the last one. If their payment doesn\u2019t arrive within the hour, it comes back on sale.' : 'Just sold. This item is no longer available.'); }
     if (q.coupon) { const r = await db.prepare('UPDATE st_coupons SET uses=uses+1 WHERE id=? AND (max_uses IS NULL OR uses<max_uses)').bind(q.coupon.id).run(); if (!r.meta?.changes) { if (l.qty !== null) await db.prepare('UPDATE st_listings SET qty=qty+? WHERE id=?').bind(qty, l.id).run(); throw new Error('That coupon has run out.'); } }
-    const id = 'S' + stId().toUpperCase().slice(0, 11);
     await db.prepare(`INSERT INTO st_orders (id, listing_id, seller_id, buyer_id, title, kind, cond, qty, unit_cents, was_cents, coupon_id, discount_cents, ship_cents, tax_cents, total_cents, cap_cents, counts_cap, micro, pay_to, noid_usd, tip_at_create, status, ship_enc, ship_region, ship_country, digital_snap, pay_from, escrow_open, escrow_deadline, escrow_reserve, escrow_state, created, expires, updated)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).bind(id, l.id, seller.id, me.id, l.title, l.kind, l.cond, qty, q.unit, q.was, q.coupon?.id || null, q.discount, q.shipCents, q.tax, q.total, q.capCents, q.countsCap ? 1 : 0,
       requested ? '0' : micro, requested ? '' : escw ? escw.address : seller.payout, requested ? 0 : usd, tip, requested ? 'requested' : 'awaiting', ship ? await stSeal(k, ship) : null, ship?.region || null, ship?.country || null, l.digital_enc || null, await stPayFrom(k, me, 'NOID', b.payFrom), escw?.openingHex || null, escw?.deadline || null, escw ? String(ESCROW.MAX_FEE) : null, escw ? 'locked' : requested ? 'requested' : null, now, now + (requested ? ACCEPT_MS : STORES.HOLD_MS), now).run();
@@ -1549,14 +1893,44 @@ async function stPost(path, b, request, env, remoteFetch, db, k, now) {
       if (!empty) throw new Error('Something was already sent to this lockbox. Wait for it to confirm on this page.'); }
     else { tip = (await stGw(env, remoteFetch, 'status')).chain?.height; if (!Number.isInteger(tip)) throw new Error('Our node is restarting. Try again in a minute.');
       e = await stLockbox(env, remoteFetch, o.escrow_buyer, seller.payout, l, tip); }
-    const micro = (BigInt(await stPickMicro(db, e.address, o.total_cents, usd, now)) + BigInt(ESCROW.MAX_FEE)).toString();
+    const micro = await stPickMicro(db, e.address, o.total_cents, usd, now, o.id, stAmountUntil(now + STORES.HOLD_MS, Math.max(STORES.LATE_MS, (o.accepted_at || now) + ACCEPT_MS - now)), BigInt(ESCROW.MAX_FEE));
     await db.prepare("UPDATE st_orders SET status='awaiting', escrow_state='locked', micro=?, pay_to=?, noid_usd=?, tip_at_create=?, escrow_open=?, escrow_deadline=?, escrow_reserve=?, escrow_at=COALESCE(escrow_at, ?), expires=?, updated=? WHERE id=? AND status IN ('accepted','awaiting') AND paid_txid IS NULL")
       .bind(micro, e.address, usd, tip, e.openingHex, e.deadline, String(ESCROW.MAX_FEE), now, now + STORES.HOLD_MS, now, o.id).run();
     await stEvent(db, o.id, 'system', 'status', `${(Number(micro) / 1e6).toFixed(6)} NOID held for 10 minutes at $${usd.toFixed(4)} per NOID.${o.escrow_open ? '' : ESCROW_TERMS_TEXT(e.deadline)}`, now);
     return stOk({ order: await stOrderOut(db, k, await db.prepare('SELECT * FROM st_orders WHERE id=?').bind(o.id).first(), me, now) });
   }
+  if (path === 'order/sign') {
+    const o = await orderFor('buyer'); if (b.release === true) { await db.prepare('UPDATE st_paystate SET sign_at=NULL WHERE order_id=?').bind(o.id).run(); return stOk({}); }
+    if (o.paid_txid || o.claimed_txid) throw new Error('A payment for this order was already sent. This page updates when it is in a block.');
+    if (o.status !== 'awaiting') throw new Error('This order can\u2019t be paid now.');
+    if (now > o.expires) throw new Error('This price hold ended. Don\u2019t send a payment. Start again to get a new price.');
+    await db.prepare('INSERT INTO st_paystate (order_id) VALUES (?) ON CONFLICT(order_id) DO NOTHING').bind(o.id).run();
+    const r = await db.prepare('UPDATE st_paystate SET sign_at=? WHERE order_id=? AND (sign_at IS NULL OR sign_at<?)').bind(now, o.id, now - STORES.SIGN_LOCK_MS).run();
+    if (!r.meta?.changes) throw new Error('A payment for this order is already being signed. Wait for it on this page.');
+    return stOk({ expires: o.expires, micro: o.micro, payTo: o.pay_to });
+  }
+  if (path === 'order/rehold') {
+    const o = await orderFor('buyer'); if (o.escrow_open || o.status !== 'awaiting' || (o.asset && o.asset !== 'NOID')) throw new Error('This order can\u2019t get a new price here.');
+    if (now <= o.expires) throw new Error('The price is still held. Pay it before the timer ends.');
+    const ps = await stPayState(db, o.id); if (o.claimed_txid || o.paid_txid || (ps?.sign_at && now - ps.sign_at < STORES.SIGN_LOCK_MS)) throw new Error('A payment for this order was already sent. Wait for it on this page.');
+    const seller = await db.prepare('SELECT * FROM st_users WHERE id=?').bind(o.seller_id).first(); if (!seller || seller.paused || seller.suspended || seller.payout !== o.pay_to) throw new Error('This seller is not taking orders right now. Cancel this order.');
+    const usd = await stPrice(env, remoteFetch, now), micro = await stPickMicro(db, o.pay_to, o.total_cents, usd, now, o.id, stAmountUntil(now + STORES.HOLD_MS));
+    const old = stMicrosOf(o, ps).filter(m => m !== micro).slice(0, 12);
+    const r = await db.prepare("UPDATE st_orders SET micro=?, noid_usd=?, expires=?, updated=? WHERE id=? AND status='awaiting' AND paid_txid IS NULL AND claimed_txid IS NULL").bind(micro, usd, now + STORES.HOLD_MS, now, o.id).run();
+    if (!r.meta?.changes) throw new Error('This order changed. Reload the page.');
+    await stPayStateSet(db, o.id, { old_micros: JSON.stringify(old), sign_at: null });
+    await stEvent(db, o.id, 'system', 'status', `New price: ${(Number(micro) / 1e6).toFixed(6)} NOID held for 10 minutes at $${usd.toFixed(4)} per NOID. Send only this amount, once.`, now);
+    return stOk({ order: await stOrderOut(db, k, await db.prepare('SELECT * FROM st_orders WHERE id=?').bind(o.id).first(), me, now) });
+  }
+  if (path === 'order/extra-address') {
+    const o = await orderFor('buyer'), a = stAddr(String(b.address || '').trim().toLowerCase()); if (!a) throw new Error('Enter a Parano1d address (o1…).');
+    const r = await db.prepare("UPDATE st_extra SET refund_to=? WHERE order_id=? AND txid=? AND state IN ('owed','late') AND refund_txid IS NULL").bind(a, o.id, String(b.txid || '')).run();
+    if (!r.meta?.changes) throw new Error('Nothing is owed back on that payment.');
+    await stEvent(db, o.id, 'buyer', 'status', 'The buyer added the address for the refund of the extra payment.', now); return stOk({});
+  }
   if (path === 'order/claim') {
     const o = await orderFor('buyer'), txid = String(b.txid || '').trim().toLowerCase(); if (!(['ETH', 'USDT'].includes(o.asset) ? /^0x[a-f0-9]{64}$/ : /^[a-f0-9]{64}$/).test(txid)) throw new Error('That is not a transaction ID for this payment.');
+    const from = (!o.asset || o.asset === 'NOID') ? stAddr(String(b.from || '').trim().toLowerCase()) : null; if (from && !o.pay_from) { await db.prepare('UPDATE st_orders SET pay_from=? WHERE id=? AND pay_from IS NULL').bind(from, o.id).run(); o.pay_from = from; }
     if (o.status === 'awaiting' && !o.claimed_txid) { await db.prepare("UPDATE st_orders SET claimed_txid=? WHERE id=? AND status='awaiting'").bind(txid, o.id).run(); o.claimed_txid = txid; await stEvent(db, o.id, 'buyer', 'status', 'Payment sent from the buyer’s wallet. Waiting for a block.', now); }
     return stOk({ order: await stOrderOut(db, k, await stCheck(db, env, remoteFetch, o, now, true), me, now) });
   }
@@ -1618,8 +1992,9 @@ async function stPost(path, b, request, env, remoteFetch, db, k, now) {
     return stOk({ pending: !done, order: await stOrderOut(db, k, await db.prepare('SELECT * FROM st_orders WHERE id=?').bind(o.id).first(), me, now) });
   }
   if (path === 'order/cancel') { const o = await orderFor('buyer'); if (!['awaiting', 'requested', 'accepted'].includes(o.status) || o.claimed_txid) throw new Error('This order can’t be cancelled now.');
+    { const ps = await stPayState(db, o.id); if (ps?.sign_at && now - ps.sign_at < STORES.SIGN_LOCK_MS) throw new Error('A payment for this order is being sent. Wait for it on this page.'); }
     if (o.status === 'awaiting' && o.escrow_open) { let empty = false; try { const a = await stGw(env, remoteFetch, 'address', { id: o.pay_to, page: 1 }); empty = Array.isArray(a.history) && a.history.length === 0; } catch {}
-      if (!empty) throw new Error('Something was already sent to this order\u2019s lockbox, so it can\u2019t be cancelled. Wait for it to confirm on this page.'); } await stExpire(db, o, now); await db.prepare("UPDATE st_orders SET status='cancelled' WHERE id=?").bind(o.id).run(); return stOk({}); }
+      if (!empty) throw new Error('Something was already sent to this order\u2019s lockbox, so it can\u2019t be cancelled. Wait for it to confirm on this page.'); } await stExpire(db, o, now, 'Cancelled by the buyer. Nothing was charged.', o.status === 'awaiting' && !o.escrow_open ? o.expires + (o.asset && o.asset !== 'NOID' ? PAY_ASSETS[o.asset].late : STORES.LATE_MS) : 0); await db.prepare("UPDATE st_orders SET status='cancelled' WHERE id=?").bind(o.id).run(); return stOk({}); }
   if (path === 'order/message') { const o = await orderFor(), t = stClean(b.text, 1000); if (!t) throw new Error('Write a message.'); if (stOffPlatform(t)) throw new Error('For your safety, payment details, wallet addresses and outside contacts can\u2019t be sent here. Pay and refund only through the order page.'); await stEvent(db, o.id, o.seller_id === me.id ? 'seller' : 'buyer', 'message', t, now); return stOk({ order: await stOrderOut(db, k, o, me, now) }); }
   if (path === 'order/received') { const o = await orderFor('buyer'); if (!['paid', 'shipped'].includes(o.status) || !o.paid_txid) throw new Error('This order isn’t on its way yet.'); await db.prepare("UPDATE st_orders SET status='delivered', delivered_at=?, delivered_by='buyer', updated=?, purge_at=? WHERE id=?").bind(now, now, now + STORES.PURGE_MS, o.id).run(); await stEvent(db, o.id, 'buyer', 'status', 'The buyer says it arrived.', now); return stOk({}); }
   if (path === 'order/problem') {
@@ -1634,7 +2009,7 @@ async function stPost(path, b, request, env, remoteFetch, db, k, now) {
     return stOk({ order: await stOrderOut(db, k, await db.prepare('SELECT * FROM st_orders WHERE id=?').bind(o.id).first(), me, now) });
   }
   if (path === 'order/resolved') { const o = await orderFor('buyer'); if (o.problem_state !== 'open') throw new Error('No open problem.'); await db.prepare("UPDATE st_orders SET problem_state='resolved', updated=? WHERE id=?").bind(now, o.id).run(); await stEvent(db, o.id, 'buyer', 'status', 'The buyer marked the problem as solved.', now); return stOk({}); }
-  if (path === 'orders/mine') { const rs = (await db.prepare('SELECT * FROM st_orders WHERE buyer_id=? ORDER BY created DESC LIMIT 60').bind(me.id).all()).results || []; return stOk({ orders: rs.map(o => stOrderRow(o, false, now)) }); }
+  if (path === 'orders/mine') { const rs = (await db.prepare('SELECT * FROM st_orders WHERE buyer_id=? ORDER BY created DESC LIMIT 60').bind(me.id).all()).results || []; await stMarkOwed(db, rs); return stOk({ orders: rs.map(o => stOrderRow(o, false, now)) }); }
   if (path === 'review') {
     const o = await db.prepare('SELECT * FROM st_orders WHERE id=? AND buyer_id=?').bind(String(b.orderId || ''), me.id).first();
     if (!o || !o.paid_txid || o.confirmations < 1 || !['paid', 'shipped', 'delivered', 'completed'].includes(o.status)) throw new Error('You can review an item after you paid for it.');
@@ -1669,8 +2044,8 @@ async function stPost(path, b, request, env, remoteFetch, db, k, now) {
     sellerReady();
     const kind = ['physical', 'digital', 'nft'].includes(b.kind) ? b.kind : null; if (!kind) throw new Error('Choose what you are selling.');
     const title = stClean(b.title, 90); if (title.length < 3) throw new Error('Give the item a title.');
-    const cond = kind === 'physical' ? (b.cond === 'used' ? 'used' : 'new') : 'new';
-    const category = STORE_CATEGORIES.includes(b.category) ? b.category : (kind === 'nft' ? 'NFTs' : kind === 'digital' ? 'Digital' : 'Other');
+    const cond = kind === 'physical' ? (['used', 'like'].includes(b.cond) ? b.cond : 'new') : 'new';
+    const category = stCategoryOk(b.category) || (kind === 'nft' ? 'Art & NFTs › NFTs' : kind === 'digital' ? 'Digital goods' : 'Other');
     const status = ['active', 'paused'].includes(b.status) ? b.status : 'active';
     const price = kind === 'nft' ? null : stInt(b.priceCents, STORES.MIN_CENTS, STORES.MAX_CENTS); if (kind !== 'nft' && price === null) throw new Error('Set a price from $0.10 to $20,000.');
     const qty = b.qty === null || b.qty === undefined || b.qty === '' ? (kind === 'physical' ? 1 : null) : stInt(b.qty, 0, 100000); if (qty === null && kind === 'physical') throw new Error('Enter how many you have.');
@@ -1712,7 +2087,18 @@ async function stPost(path, b, request, env, remoteFetch, db, k, now) {
   if (path === 'seller/orders') {
     const rs = (await db.prepare("SELECT * FROM st_orders WHERE seller_id=? AND status<>'cancelled' ORDER BY created DESC LIMIT 100").bind(me.id).all()).results || [];
     for (const o of rs.filter(o => o.status === 'awaiting').slice(0, 5)) Object.assign(o, await stCheck(db, env, remoteFetch, o, now));
-    return stOk({ orders: rs.map(o => stOrderRow(o, true, now)) });
+    await stMarkOwed(db, rs); return stOk({ orders: rs.map(o => stOrderRow(o, true, now)) });
+  }
+  if (path === 'seller/extra-refund') {
+    const o = await orderFor('seller'), x = await db.prepare("SELECT * FROM st_extra WHERE order_id=? AND txid=? AND state IN ('owed','late')").bind(o.id, String(b.extra || '')).first();
+    if (!x) throw new Error('Nothing is owed back on that payment.');
+    if (!x.refund_to) throw new Error('The buyer hasn\u2019t given a refund address yet. Ask them in the order messages.');
+    const txid = String(b.txid || '').trim().toLowerCase(); if (!/^[a-f0-9]{64}$/.test(txid)) throw new Error('Enter the transaction ID of your refund payment.');
+    if (txid === x.txid || await db.prepare('SELECT 1 FROM st_extra WHERE refund_txid=?').bind(txid).first() || await db.prepare('SELECT 1 FROM st_orders WHERE refund_txid=? OR paid_txid=?').bind(txid, txid).first()) throw new Error('That transaction is already used for something else.');
+    let ok = false; try { const a = await stGw(env, remoteFetch, 'address', { id: x.refund_to, page: 1 }); ok = (a.history || []).some(r => r.txid === txid && r.provenance === 'node-verified' && BigInt(r.receivedMicro || 0) >= BigInt(x.micro)); } catch {}
+    if (!ok) throw new Error('Our node doesn\u2019t show that refund reaching the buyer\u2019s address in full yet. Wait for a block and try again.');
+    await db.prepare("UPDATE st_extra SET state='refunded', refund_txid=?, refunded_at=? WHERE txid=?").bind(txid, now, x.txid).run();
+    await stEvent(db, o.id, 'seller', 'status', `The extra payment was sent back to the buyer in transaction ${txid} (confirmed on our node).`, now); return stOk({});
   }
   if (path === 'seller/order-update') {
     const o = await orderFor('seller'), act = b.action;
@@ -1789,6 +2175,16 @@ async function stOwnerApi(request, path, env, db, k, now) {
   return stErr('Not found', 404);
 }
 const stAttr = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const GIFT_DESIGNS = Object.freeze(['shield', 'gold', 'neon', 'midnight', 'paper', 'noidblack', 'noidglow', 'christmas', 'holidays', 'newyear', 'birthday', 'thanks', 'congrats', 'love', 'present', 'halloween', 'graduation', 'arcade']);
+export function giftLinkPage(u) {
+  const m = u.pathname.match(/^\/gift\/([a-z]{3,16})\/?$/), d = m && GIFT_DESIGNS.includes(m[1]) ? m[1] : 'shield';
+  const site = 'https://parano1dworld.com', img = `${site}/img/gift-og/${d}.jpg`, t = 'A Parano1d gift card for you', desc = 'Tap to open it in the Parano1d app or on parano1dworld.com.';
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${t}</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${desc}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Parano1d World"><meta property="og:title" content="${t}"><meta property="og:description" content="${desc}"><meta property="og:image" content="${img}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:url" content="${site}/gift/${d}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${t}"><meta name="twitter:description" content="${desc}"><meta name="twitter:image" content="${img}"><meta name="robots" content="noindex">
+<script src="/gift-open.js"></script></head><body><noscript><p>Open <a href="/#Gift">Parano1d World</a> and paste your gift card link on the Claim page.</p></noscript></body></html>`;
+  return new Response(html, { status: 200, headers: { ...SECURITY_HEADERS, 'content-type': 'text/html; charset=utf-8', 'content-security-policy': "default-src 'none'; script-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; require-trusted-types-for 'script'", 'cache-control': 'public, max-age=3600', 'referrer-policy': 'no-referrer' } });
+}
 export async function storesSharePage(request, u, env, now = Date.now()) {
   const m = u.pathname.match(/^\/(s|l)\/([A-Za-z0-9-]{3,32})\/?$/); if (!m) return null;
   const db = await stDb(env).catch(() => null); if (!db) return null;
@@ -1838,7 +2234,7 @@ export async function payAddressOk(asset, a) {
   if (asset === 'ZEC') { const b = /^t[13][1-9A-HJ-NP-Za-km-z]{33}$/.test(a) ? await b58check(a) : null; return b && b.length === 22 && b[0] === 0x1c && (b[1] === 0xb8 || b[1] === 0xbd) ? a : null; }
   return null;
 }
-const pjson = async (remoteFetch, url, init = {}) => { const r = await remoteFetch(url, { ...init, headers: { accept: 'application/json', 'user-agent': 'Parano1dWorld-Stores/1.0', ...(init.headers || {}) }, redirect: 'error', signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
+const pjson = async (remoteFetch, url, init = {}) => { const r = await remoteFetch(url, { ...init, headers: { accept: 'application/json', 'user-agent': 'Parano1dWorld-Stores/1.0', ...(init.headers || {}) }, redirect: 'manual', signal: AbortSignal.timeout(10000) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
 const priceCache = new Map();
 export async function assetPrice(asset, remoteFetch, now) {
   const a = PAY_ASSETS[asset]; const hit = priceCache.get(asset); if (hit && now - hit.at < 60_000) return hit.usd;
@@ -1872,7 +2268,7 @@ async function ethView(remoteFetch, url, asset, txid, to, units) {
   return { ok: pays, final: block <= finalized, block, time: bt };
 }
 async function esploraView(remoteFetch, base, to) {
-  const [txs, tip] = await Promise.all([pjson(remoteFetch, `${base}/address/${to}/txs`), remoteFetch(`${base}/blocks/tip/height`, { redirect: 'error', signal: AbortSignal.timeout(10000) }).then(r => r.text()).then(Number)]);
+  const [txs, tip] = await Promise.all([pjson(remoteFetch, `${base}/address/${to}/txs`), remoteFetch(`${base}/blocks/tip/height`, { redirect: 'manual', signal: AbortSignal.timeout(10000) }).then(r => r.text()).then(Number)]);
   return (Array.isArray(txs) ? txs : []).map(t => ({ txid: t.txid, height: t.status?.confirmed ? t.status.block_height : null, time: (t.status?.block_time || 0) * 1000, conf: t.status?.confirmed ? tip - t.status.block_height + 1 : 0,
     value: (t.vout || []).filter(v => v.scriptpubkey_address === to).reduce((s, v) => s + BigInt(v.value || 0), 0n) }));
 }

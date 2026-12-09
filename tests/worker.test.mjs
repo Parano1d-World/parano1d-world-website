@@ -142,12 +142,28 @@ test('apple-app-site-association served as JSON (no redirect); /mining/pair/CODE
   const env = { ASSETS: ASSETS_WITH_IDS };
   const a = await mod.default.fetch(new Request('https://parano1dworld.com/.well-known/apple-app-site-association'), env);
   assert.equal(a.status, 200); assert.equal(a.headers.get('content-type'), 'application/json');
-  const j = await a.json(); assert.deepEqual(j.applinks.details[0].appIDs, IDS.apple);
+  const j = await a.json(); assert.deepEqual(j.applinks.details.flatMap(d => d.appIDs).sort(), [...IDS.apple].sort());
+  // one-tap connect (8 Dec): /walletlink only for the apps in appleWalletLink (the internal iPhone app), every other path for all
+  const withLink = j.applinks.details.filter(d => d.components.some(c => c['/'] === '/walletlink')).flatMap(d => d.appIDs);
+  assert.deepEqual(withLink, IDS.appleWalletLink || []);
+  for (const d of j.applinks.details) assert.ok(d.components.some(c => c['/'] === '/gift/*'), 'gift links for every app');
   assert.equal((await mod.default.fetch(new Request('https://parano1dworld.com/.well-known/apple-app-site-association'), { ASSETS: { fetch: async () => new Response('', { status: 404 }) } })).status, 404, 'no identity file: 404, never a guess');
   assert.ok(j.applinks.details[0].components.some(c => c['/'] === '/mining/pair/*'));
   const p = await mod.default.fetch(new Request('https://parano1dworld.com/mining/pair/abcd-efgh-jklm'), env);
   assert.equal(p.status, 302); assert.equal(p.headers.get('location'), '/#Mining/pair/ABCD-EFGH-JKLM'); assert.equal(p.headers.get('referrer-policy'), 'no-referrer');
   assert.equal((await mod.default.fetch(new Request('https://parano1dworld.com/mining/pair/<x>'), env)).status !== 302, true);
+});
+test('gift card links: /gift/<design> previews the design only, hands the fragment to Claim; apps open /gift/* and old #Claim links', async () => {
+  const env = { ASSETS: ASSETS_WITH_IDS };
+  const r = await mod.default.fetch(new Request('https://parano1dworld.com/gift/christmas'), env);
+  assert.equal(r.status, 200); const h = await r.text();
+  assert.match(h, /og:image" content="https:\/\/parano1dworld\.com\/img\/gift-og\/christmas\.jpg"/); assert.match(h, /A Parano1d gift card for you/); assert.match(h, /twitter:card" content="summary_large_image"/);
+  assert.match(h, /<script src="\/gift-open\.js"><\/script>/); assert.ok(!/<script>/.test(h), 'no inline script');
+  assert.match(r.headers.get('content-security-policy'), /script-src 'self'/);
+  assert.match(await (await mod.default.fetch(new Request('https://parano1dworld.com/gift/<bad>'), env)).text(), /gift-og\/shield\.jpg/, 'unknown design: the default picture');
+  const j = await (await mod.default.fetch(new Request('https://parano1dworld.com/.well-known/apple-app-site-association'), env)).json();
+  const comps = j.applinks.details[0].components;
+  assert.ok(comps.some(c => c['/'] === '/gift/*') && comps.some(c => c['/'] === '/' && c['#'] === 'Claim*') && comps.some(c => c['/'] === '/mining/pair/*'));
 });
 test('rig routing: registered rigs get their own tunnel; register needs authorization; pairing is rate limited', async () => {
   const kv = new Map(), RIGS = { get: async k => kv.get(k) ?? null, put: async (k, v) => { kv.set(k, v); } };
@@ -229,7 +245,7 @@ test('backup: while our node gateway is offline, reads come from labelled backup
   // Wallet: payments can't be prepared through the public interface; a signed one can still be sent.
   const post = (kind, body, h = {}) => new Request('https://parano1dworld.com/api/wallet/' + kind, { method: 'POST', headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin', ...h }, body: JSON.stringify(body) });
   const c = await parse(await mod.handleApi(post('context', { owner: A }), env, net));
-  assert.equal(c.status, 503); assert.match(c.error, /restarting.*Nothing was sent/);
+  assert.equal(c.status, 503); assert.match(c.error, /unreachable.*Nothing was sent/);
   const s = await parse(await mod.handleApi(post('submit', { intent_hex: 'aa', txid: 'ef'.repeat(32) }), env, net));
   assert.equal(s.submitted, true); assert.equal(s.backup, 'public-node');
   const wrong = await parse(await mod.handleApi(post('submit', { intent_hex: 'aa', txid: '01'.repeat(32) }), env, net));
@@ -261,10 +277,48 @@ test('second node: when the rig gateway is down, reads and payments go to the Ma
   assert.equal(c.ok, true); assert.equal(c.anchor_hex, 'ab'.repeat(32));
   mod.resetGatewayBreaker();
 });
+test('race: a stalled rig costs 3 s at most for status reads; the Mac mini answers; writes are never sent to both', async () => {
+  mod.resetGatewayBreaker();
+  const env = { GATEWAY_URL: 'https://node.example.com', GATEWAY_KEY: 'k'.repeat(64), GATEWAY_URL_2: 'https://node2.example.com', GATEWAY_KEY_2: 'm'.repeat(64) };
+  const stall = signal => new Promise((_, rej) => signal?.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError'))));
+  let rigAborted = false, posts = [];
+  const net = async (url, init = {}) => { const u = String(url);
+    if (init.method === 'POST') { posts.push(u); if (u.startsWith('https://node.example.com')) return new Response(JSON.stringify({ ok: true, owner: A, slots: [], empty: [1], anchor_hex: 'cd'.repeat(32), fees: [5800], height: 9 })); throw new Error('second node must not get the write'); }
+    if (u.startsWith('https://node.example.com')) { await stall(init.signal).catch(e => { rigAborted = true; throw e; }); }
+    if (u.startsWith('https://node2.example.com/v1/status')) { await new Promise(r => setTimeout(r, 50)); return new Response(JSON.stringify({ ok: true, nodeOnline: true, chain: { height: 12 } })); }
+    throw new Error('unexpected ' + u); };
+  const t0 = Date.now(); const st = await parse(await mod.handleApi(req('/api/explorer/status'), env, net));
+  assert.equal(st.status, 200); assert.equal(st.chain.height, 12); assert.ok(Date.now() - t0 < 1500, 'the faster node answers without waiting for the stalled one');
+  await new Promise(r => setTimeout(r, 20)); assert.ok(rigAborted, 'the losing request is cancelled');
+  const post = new Request('https://parano1dworld.com/api/wallet/context', { method: 'POST', headers: { 'content-type': 'application/json', 'sec-fetch-site': 'same-origin' }, body: JSON.stringify({ owner: A }) });
+  const c = await parse(await mod.handleApi(post, env, net));
+  assert.equal(c.anchor_hex, 'cd'.repeat(32)); assert.deepEqual(posts.map(u => u.split('/')[2]), ['node.example.com'], 'a write goes to one node only');
+  mod.resetGatewayBreaker();
+});
+test('no downtime: rig, then Mac mini, then the public backup (never in Paranoid mode); back to the rig as soon as it answers', async () => {
+  mod.resetGatewayBreaker();
+  const env = { GATEWAY_URL: 'https://node.example.com', GATEWAY_KEY: 'k'.repeat(64), GATEWAY_URL_2: 'https://node2.example.com', GATEWAY_KEY_2: 'm'.repeat(64) };
+  let rigUp = false; const seen = [];
+  const net = async (url, init = {}) => { const u = String(url); seen.push(u);
+    if (u.startsWith('https://node.example.com')) { if (!rigUp) throw new TypeError('fetch failed'); return new Response(JSON.stringify({ ok: true, nodeOnline: true, chain: { height: 11 } })); }
+    if (u.startsWith('https://node2.example.com')) throw new TypeError('fetch failed'); // Mac mini off too
+    if (u.includes('/api/stats')) return new Response(JSON.stringify({ chain: { height: 10, best_hash: 'ab'.repeat(32) }, peers: 3 }));
+    throw new TypeError('fetch failed'); };
+  const pub = await parse(await mod.handleApi(req('/api/explorer/status'), env, net));
+  assert.equal(pub.status, 200); assert.equal(pub.chain.height, 10); assert.equal(pub.gateway, 'offline'); assert.match(pub.source, /backup/);
+  assert.ok(seen.some(u => u.startsWith('https://node2.example.com')), 'the Mac mini is tried before any public source');
+  const para = new Request('https://parano1dworld.com/api/explorer/status', { headers: { 'sec-fetch-site': 'same-origin', 'x-p1w-paranoid': 'on' } });
+  const p = await mod.handleApi(para, env, net); const pb = await p.json().catch(() => ({}));
+  assert.ok(p.status >= 500 || pb.ok === false, 'Paranoid mode never uses a public source');
+  mod.resetGatewayBreaker(); rigUp = true;
+  const back = await parse(await mod.handleApi(req('/api/explorer/status'), env, net));
+  assert.equal(back.status, 200); assert.equal(back.chain.height, 11, 'our own node is used again as soon as it answers');
+  mod.resetGatewayBreaker();
+});
 test('shop: closed until the store service is set up; same-origin only; the store key goes only to the store', async () => {
-  const closed = await parse(await mod.handleApi(req('/api/store/catalog'), {}, async () => { throw new Error('no call'); }));
+  const closed = await parse(await mod.handleApi(req('/api/store/catalog'), { P1W_SANDBOX: '1' }, async () => { throw new Error('no call'); }));
   assert.equal(closed.status, 200); assert.equal(closed.ok, false); assert.equal(closed.closed, true);
-  const env = { STORE_URL: 'https://store.example.com', STORE_KEY: 's'.repeat(64), GATEWAY_URL: 'https://node.example.com', GATEWAY_KEY: 'k'.repeat(64) }; const seen = [];
+  const env = { P1W_SANDBOX: '1', STORE_URL: 'https://store.example.com', STORE_KEY: 's'.repeat(64), GATEWAY_URL: 'https://node.example.com', GATEWAY_KEY: 'k'.repeat(64) }; const seen = [];
   const net = async (url, init = {}) => { seen.push([String(url), init.headers?.authorization, init.method, init.body]); return new Response(JSON.stringify({ ok: true, products: [], order: { id: 'P1W-1' } })); };
   assert.equal((await parse(await mod.handleApi(req('/api/store/catalog'), env, net))).status, 200);
   assert.deepEqual(seen[0].slice(0, 3), ['https://store.example.com/v1/catalog', 'Bearer ' + 's'.repeat(64), 'GET']);
@@ -277,4 +331,10 @@ test('shop: closed until the store service is set up; same-origin only; the stor
   assert.equal((await mod.handleApi(st({ id: 'P1W-0123456789', token: 'a'.repeat(48) }), env, net)).status, 200); assert.equal(seen.at(-1)[0], 'https://store.example.com/v1/order-status'); assert.ok(!seen.at(-1)[0].includes('aaaa'), 'the token is never in a URL');
   assert.equal((await mod.handleApi(req('/api/store/quote'), env, net)).status, 404, 'quote is POST only');
   assert.ok(!seen.some(([u, a]) => u.includes('node.example.com') || a === 'Bearer ' + 'k'.repeat(64)), 'the gateway key never goes to the store');
+});
+test('no outside translator (owner, 30 Nov): the old translation relay is gone', async () => {
+  let called = false;
+  const r = await mod.handleApi(new Request('https://parano1dworld.com/api/chat/translate?to=en&q=hola'), {}, async () => { called = true; return new Response('{}'); });
+  assert.equal(r.status, 410); assert.equal(called, false, 'nothing is sent anywhere');
+  assert.equal(typeof mod.translateApi, 'undefined');
 });

@@ -1,0 +1,140 @@
+{
+ "version": "p1wc1",
+ "note": "Fixed TEST keys only. Never use them for anything else.",
+ "siteJwk": {
+  "key_ops": [
+   "deriveBits"
+  ],
+  "ext": true,
+  "kty": "EC",
+  "x": "lAhDa9sMClpxMOCSHsP_FpEnI4wqzfUQakeBdDfn_oU",
+  "y": "lSqhzd382yqsilo4RnnOFnc__25Yo5CzdrQpK9VanfI",
+  "crv": "P-256",
+  "d": "EQsOngyVbeMhDpDDRy6G-TMtb-rQteNe_kqksNBOWp4"
+ },
+ "walletJwk": {
+  "key_ops": [
+   "deriveBits"
+  ],
+  "ext": true,
+  "kty": "EC",
+  "x": "yA5D0JfvLskslu63A7HRFgSmu5-GBEtkkmoDrfHpt70",
+  "y": "PZ-UmzuVUzmSuOo-qZ1U8pXBrL7pWI5u95VaV6DJQh8",
+  "crv": "P-256",
+  "d": "IoZQxGdxvR8JbTK4hq29PRi9RdKjTnfMW7I4F4S_4gE"
+ },
+ "sid": "AAECAwQFBgcICQoLDA0ODw",
+ "origin": "https://noidium.com",
+ "link": "https://parano1dworld.com/walletlink#p1wc1.AAECAwQFBgcICQoLDA0ODw.BJQIQ2vbDApacTDgkh7D_xaRJyOMKs31EGpHgXQ35_6FlSqhzd382yqsilo4RnnOFnc__25Yo5CzdrQpK9VanfI",
+ "sitePub": "BJQIQ2vbDApacTDgkh7D_xaRJyOMKs31EGpHgXQ35_6FlSqhzd382yqsilo4RnnOFnc__25Yo5CzdrQpK9VanfI",
+ "walletPub": "BMgOQ9CX7y7JLJbutwOx0RYEprufhgRLZJJqA63x6be9PZ-UmzuVUzmSuOo-qZ1U8pXBrL7pWI5u95VaV6DJQh8",
+ "code": "799 150",
+ "messages": [
+  {
+   "dir": "w2s",
+   "plain": {
+    "type": "hello",
+    "app": "ios",
+    "name": "Test iPhone",
+    "v": 1
+   },
+   "box": "1.vNA0yY6Vyjw5lO4VMjWMDbY4iIyIHCC1WLx7Gh2T8MAiA68wpImP3MEHksSu-O_CNHSQ4ilsHRMRJF4Efi25baMJnbSD1lM"
+  },
+  {
+   "dir": "s2w",
+   "plain": {
+    "id": "r1",
+    "method": "p1w_requestAccounts",
+    "params": []
+   },
+   "box": "1.q9peyloN0cWEYm0V4sL3f8S7_GWlS1O-h7z6puc6posvogUMuCNyn_EEjs7miLPfjqNUE6RCWAg190j_sbeoTqr78uagMw"
+  },
+  {
+   "dir": "w2s",
+   "plain": {
+    "id": "r1",
+    "result": [
+     "o1qexampleaddressforwalletlinkvectors00"
+    ]
+   },
+   "box": "2.wVQJA6XXePxOxKJNQobzo22CQN9LX2WOGpVf99cUxAuK8m8JoUjsFK5OsHqsSPTFvztLGQu1oIA9Z52DzpyRtUFvqIOBlAb1_tZe_n8lL0A"
+  }
+ ],
+ "regionCases": [
+  {
+   "country": "IR",
+   "list": "A"
+  },
+  {
+   "country": "UA",
+   "regionCode": "43",
+   "list": "A"
+  },
+  {
+   "country": "CN",
+   "list": "B"
+  },
+  {
+   "country": "US",
+   "regionCode": "NY",
+   "list": "C"
+  },
+  {
+   "country": "US",
+   "regionCode": "CA",
+   "list": "C"
+  },
+  {
+   "country": "US",
+   "regionCode": "TX",
+   "list": null
+  },
+  {
+   "country": "UA",
+   "regionCode": "30",
+   "list": null
+  },
+  {
+   "country": "GB",
+   "list": null
+  }
+ ],
+ "siteCases": [
+  [
+   "https://parano1dworld.com",
+   "checked"
+  ],
+  [
+   "https://dex.parano1dworld.com",
+   "checked"
+  ],
+  [
+   "https://noidium.com",
+   "checked"
+  ],
+  [
+   "https://evil.com",
+   "unchecked"
+  ],
+  [
+   "http://parano1dworld.com",
+   "never"
+  ],
+  [
+   "https://1.2.3.4",
+   "never"
+  ],
+  [
+   "https://paranoidworld.com",
+   "never"
+  ],
+  [
+   "https://noidiium.com",
+   "never"
+  ],
+  [
+   "https://parano1dworld.com.evil.io",
+   "never"
+  ]
+ ]
+}
