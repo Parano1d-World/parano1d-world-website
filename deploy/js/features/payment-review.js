@@ -1,8 +1,8 @@
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as S from '../core/address-safety.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { confirmWithPin } from './vault-ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { reviewDigest, approvalOk } from '../core/payment-approval.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as S from '../core/address-safety.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { confirmWithPin } from './vault-ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { reviewDigest, approvalOk } from '../core/payment-approval.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 export { reviewDigest, approvalOk };
 
 export async function lookalikeGate(to) {
@@ -24,7 +24,7 @@ export async function lookalikeGate(to) {
   });
 }
 
-export function confirmAddressAmount({ title = 'Confirm payment', to, amount, unit = 'NOID', fee = null, total = null, extra = [] }) {
+export function confirmAddressAmount({ title = 'Confirm payment', to, amount, unit = 'NOID', fee = null, total = null, extra = [], ack = null }) {
   return new Promise(resolve => {
     let done = false; const finish = v => { if (!done) { done = true; resolve(v); } };
     const rows = [['Network fee', fee ?? 'Set by your wallet when it signs'], ...extra];
@@ -33,18 +33,20 @@ export function confirmAddressAmount({ title = 'Confirm payment', to, amount, un
       <div class="txs-card"><div class="input-label">TO</div><div class="address-display" id="pr-to">${S.highlight(to)}</div>
       <dl class="vx-review txs-dl">${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}<dt class="txs-total">Total</dt><dd class="txs-total">${esc(total ?? (fee ? '' : amount + ' ' + unit + ' + fee'))}</dd></dl></div>
       <p class="muted txs-hint"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 19.5 6v5.6c0 4.6-3.1 8-7.5 9.4-4.4-1.4-7.5-4.8-7.5-9.4V6z"/></svg>Compare the highlighted start and end with the address the recipient gave you.</p>
-      <div class="txs-actions"><button class="btn primary" type="button" id="pr-ok">Address and amount are correct</button><button class="btn subtle" type="button" id="pr-cancel">Cancel</button></div></div>`, { label: title, onClose: () => finish(false) });
+      ${ack ? `<label class="check-row pr-ack"><input type="checkbox" id="pr-ack"/> <span>${esc(ack)}</span></label>` : ''}
+      <div class="txs-actions"><button class="btn primary" type="button" id="pr-ok"${ack ? ' disabled' : ''}>Address and amount are correct</button><button class="btn subtle" type="button" id="pr-cancel">Cancel</button></div></div>`, { label: title, onClose: () => finish(false) });
     el('pr-cancel').onclick = () => { closeModal(); finish(false); };
-    el('pr-ok').onclick = () => finish(true);
+    if (ack) el('pr-ack').onchange = () => { el('pr-ok').disabled = !el('pr-ack').checked; };
+    el('pr-ok').onclick = () => { if (el('pr-ok').disabled) return; finish(true); };
   });
 }
 
-export async function reviewPayment({ title = 'Confirm payment', to, amount, unit = 'NOID', fee = null, total = null, extra = [], action = 'Approve' }) {
+export async function reviewPayment({ title = 'Confirm payment', to, amount, unit = 'NOID', fee = null, total = null, extra = [], action = 'Approve', ack = null }) {
   const digest = await reviewDigest({ to, amount, unit, fee, total });
   if (!digest) return null;
   const details = Object.freeze({ to, amount, unit, digest, source: 'page' });
   if (!(await lookalikeGate(to))) return null;
-  if (!(await confirmAddressAmount({ title, to, amount, unit, fee, total, extra }))) return null;
+  if (!(await confirmAddressAmount({ title, to, amount, unit, fee, total, extra, ack }))) return null;
   const ok = await confirmWithPin({ title: 'Enter your PIN', action, rows: [['To', to], ['Amount', `${amount} ${unit}`], ...extra] });
   return ok ? details : null;
 }

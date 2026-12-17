@@ -1,16 +1,17 @@
-import * as Sealed from '../core/sealed.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { heading, panel, esc, el, ext } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { modal, unavailable } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { normalizeActivity, pickHeight } from '../data/chain-reader.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { isTxid } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { editAddress } from './shared.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { isParanoid } from '../core/theme.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { requestConsent, hasConsent } from './consent.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { listAccounts } from '../core/accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { formatMicro } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as Sealed from '../core/sealed.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { heading, panel, esc, el, ext } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { modal, unavailable } from '../core/ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { apiGet } from '../core/api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { normalizeActivity, pickHeight } from '../data/chain-reader.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { isTxid } from '../core/validation.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { editAddress } from './shared.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { isParanoid } from '../core/theme.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { requestConsent, hasConsent } from './consent.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { listAccounts } from '../core/accounts.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { formatMicro } from '../core/validation.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as CH from '../core/compact-history.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const RKEY = 'p1w_receipts_v1', RMAX = 2000, FINAL = 18;
 const DIG = /^\d{1,20}$/;
@@ -22,7 +23,8 @@ export function mergeReceipts(list, address, items, now = Date.now()) {
     if (!t.id) continue; const k = address + t.id, old = byKey.get(k);
     const r = { txid: t.id, address, height: t.height ?? old?.height ?? null, received: DIG.test(t.received || '') ? t.received : old?.received ?? null, spent: DIG.test(t.spent || '') ? t.spent : old?.spent ?? null,
       coinbase: t.coinbase === true || old?.coinbase === true, confirmations: Number.isSafeInteger(t.confirmations) ? t.confirmations : old?.confirmations ?? null, prov: t.prov || old?.prov || 'explorer-indexed',
-      fee: DIG.test(t.fee || '') ? t.fee : old?.fee ?? null, savedAt: old?.savedAt || now, checkedAt: now, ts: old?.ts ?? null };
+      fee: DIG.test(t.fee || '') ? t.fee : old?.fee ?? null, savedAt: old?.savedAt || now, checkedAt: now, ts: Number.isSafeInteger(t.ts) ? t.ts : old?.ts ?? null,
+      kind: t.kind === 'stake' || t.kind === 'token' ? t.kind : old?.kind ?? null, stake: t.stake && DIG.test(t.stake.units || '') && Number.isSafeInteger(t.stake.unlockHeight) ? { units: t.stake.units, unlockHeight: t.stake.unlockHeight, termDays: Number.isSafeInteger(t.stake.termDays) ? t.stake.termDays : null } : old?.stake ?? null };
     r.status = r.confirmations === null ? 'unknown' : r.confirmations >= FINAL ? 'final' : 'confirming';
     byKey.set(k, r);
   }
@@ -34,19 +36,25 @@ export function sentParts(r) { try { if (r.coinbase || r.fee == null || !r.spent
 export const amt = v => { if (v === null) return '—'; const neg = v < 0n; const s = formatMicro(neg ? -v : v).replace(/\.?0+$/, ''); return (neg ? '−' : '+') + s + ' NOID'; };
 let rFilter = 'all', rWallet = 'all', rShown = 5;
 export const PAGE_FIRST = 5, PAGE_MORE = 20;
+let rOpen = null;
+const asRow = r => CH.normalize({ txid: r.txid, height: r.height, ts: r.ts, receivedMicro: r.received, spentMicro: r.spent, feeMicro: r.fee, coinbase: r.coinbase, confirmations: r.confirmations, kind: r.kind, stake: r.stake });
 function receiptsHtml(list) {
   const names = new Map(listAccounts().map(a => [a.address, a.nickname]));
-  const matched = list.filter(r => (rWallet === 'all' || r.address === rWallet) && (rFilter === 'all' || (rFilter === 'pending' ? r.status !== 'final' : dirOf(r) === rFilter)));
-  const shown = matched.slice(0, rShown), older = matched.length - shown.length;
-  const months = new Map(); for (const r of shown) { const key = r.ts ? new Date(r.ts * 1000).toLocaleDateString([], { month: 'long', year: 'numeric' }) : r.height ? 'Block ' + Math.floor(r.height / 10000) * 10000 + '+' : 'Unknown'; if (!months.has(key)) months.set(key, []); months.get(key).push(r); }
-  const wallets = [...new Set(list.map(r => r.address))];
-  return `<div class="rc-bar"><div class="xp-seg" role="group" aria-label="Show">${[['all', 'All'], ['in', 'Received'], ['out', 'Sent'], ['reward', 'Rewards'], ['pending', 'Confirming']].map(([k, t]) => `<button class="xp-segbtn${rFilter === k ? ' on' : ''}" data-rf="${k}" aria-pressed="${rFilter === k}">${t}</button>`).join('')}</div>
+  const tip = list.reduce((m, r) => Math.max(m, Number.isSafeInteger(r.height) && Number.isSafeInteger(r.confirmations) ? r.height + r.confirmations - 1 : 0), 0);
+  const rows = list.filter(r => rWallet === 'all' || r.address === rWallet).map(r => ({ r, c: asRow(r) })).filter(x => CH.matches(x.c, rFilter));
+  const shown = rows.slice(0, rShown), older = rows.length - shown.length, wallets = [...new Set(list.map(r => r.address))];
+  const groups = CH.groupByDay(shown.map(x => Object.assign(x.c, { _r: x.r })));
+  const one = c => { const t = CH.rowText(c), pill = CH.pillOf(c), open = rOpen === c.txid, r = c._r, st = c.stake;
+    const icon = c.kind === 'stake' ? '🔒' : c.kind === 'in' || c.kind === 'reward' ? '↙' : c.kind === 'out' ? '↗' : '⇄';
+    const sum = !open ? '' : `<div class="ch-sum">${c.kind === 'stake' && st ? (() => { const pr = CH.lockProgress(c.height, st.unlockHeight, tip), left = Math.max(0, st.unlockHeight - tip);
+        return `<dl><dt><b>Amount staked</b></dt><dd><b>${CH.units(st.units)} ONE</b></dd><dt>Locked at</dt><dd>#${(c.height ?? 0).toLocaleString()}</dd><dt>Unlocks</dt><dd>#${st.unlockHeight.toLocaleString()}${st.termDays ? ' · ' + st.termDays + ' days' : ''}</dd></dl>${pr === null ? '' : `<div class="ch-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pr)}"><i data-w="${pr.toFixed(1)}"></i></div>`}<p class="muted">${left ? `About ${Math.max(1, Math.round(left / 2880))} day${Math.round(left / 2880) === 1 ? '' : 's'} left · ${left.toLocaleString()} blocks` : 'Unlocked: spendable again by itself.'}</p><dl><dt>Stays at</dt><dd>your wallet</dd><dt>Early unlock</dt><dd>not possible</dd></dl>`; })()
+        : c.kind === 'out' ? `<dl><dt>Sent</dt><dd>${CH.units(c.sent ?? -c.net)} NOID</dd></dl>` : c.kind === 'in' || c.kind === 'reward' ? `<dl><dt>Received</dt><dd>${CH.units(c.net)} NOID</dd></dl>` : `<p class="muted">Token activity. Our node shows the NOID part; the tokens are in the explorer.</p>`}
+      <details class="ch-det"><summary>Details</summary><dl><dt>Transaction</dt><dd class="mono">${esc(c.txid.slice(0, 20))}…</dd><dt>Block</dt><dd>${c.height === null ? '—' : '#' + c.height.toLocaleString()}${c.conf === null ? '' : ' · ' + (c.conf >= CH.FINAL ? 'final' : c.conf + ' of ' + CH.FINAL)}</dd>${c.fee !== null && c.kind !== 'in' && c.kind !== 'reward' ? `<dt>Network fee</dt><dd>${CH.units(c.fee)} NOID</dd>` : ''}${wallets.length > 1 ? `<dt>Wallet</dt><dd>${esc(names.get(r.address) || r.address.slice(0, 10) + '…')}</dd>` : ''}</dl><button type="button" class="btn subtle" data-tx="${esc(c.txid)}">Open transaction</button></details></div>`;
+    return `<button type="button" class="ch-row k-${c.kind}${open ? ' open' : ''}" data-open="${esc(c.txid)}" aria-expanded="${open}"><span class="ch-ic" aria-hidden="true">${icon}</span><span class="ch-mid"><b>${esc(t.title)}</b><small>${esc(CH.timeOf(c.ts) || (c.height ? 'Block #' + c.height.toLocaleString() : ''))}</small></span><span class="ch-right">${t.amount ? `<b class="${t.tone === 'in' ? 'up' : ''}">${esc(t.amount)}</b>` : ''}${pill ? `<em class="ch-pill">${esc(pill)}</em>` : ''}</span></button>${sum}`; };
+  return `<div class="rc-bar"><div class="xp-seg ch-chips" role="group" aria-label="Show">${CH.CHIPS.map(([k, t]) => `<button class="xp-segbtn${rFilter === k ? ' on' : ''}" data-rf="${k}" aria-pressed="${rFilter === k}">${t}</button>`).join('')}</div>
    ${wallets.length > 1 ? `<label class="rc-wallet"><span class="visually-hidden">Wallet</span><select id="rc-wallet"><option value="all">All wallets</option>${wallets.map(a => `<option value="${esc(a)}"${rWallet === a ? ' selected' : ''}>${esc(names.get(a) || a.slice(0, 10) + '…')}</option>`).join('')}</select></label>` : ''}
    <button class="btn subtle" id="rc-export">Export CSV</button></div>
-  ${shown.length ? [...months].map(([m, rs]) => `<h4 class="rc-month">${esc(m)}</h4><div class="explorer-tx-list">${rs.map(r => { const d = dirOf(r), v = net(r), sp = sentParts(r), plain = x => formatMicro(x).replace(/\.?0+$/, '') + ' NOID';
-    return `<div class="explorer-tx rc-${d}"><div><b class="mono">${esc(r.txid.slice(0, 20))}…</b><small>${r.height === null ? 'Height not reported' : 'Block ' + r.height.toLocaleString()}${names.get(r.address) && wallets.length > 1 ? ' · ' + esc(names.get(r.address)) : ''}</small></div>
-     <div class="rc-right"><b class="rc-amt ${v === null ? '' : v >= 0n ? 'up' : 'down'}">${d === 'reward' ? 'Reward ' : ''}${sp && sp.sent === 0n ? 'Combined coins' : sp ? 'Sent ' + plain(sp.sent) : amt(v)}</b>${sp ? `<small class="rc-fee">Network fee ${plain(sp.fee)} · total ${plain(sp.total)}</small>` : v !== null && v < 0n ? '<small class="rc-fee">with the network fee</small>' : ''}${r.status === 'final' ? '<span class="xp-final" title="18+ confirmations, checked live">✓ Verified · final</span>' : r.status === 'confirming' ? `<span class="xp-confirming">Confirming ${r.confirmations}/${FINAL}</span>` : '<span class="muted">Not verified</span>'}<button class="mini" data-tx="${esc(r.txid)}">Details</button></div></div>`; }).join('')}</div>`).join('')
-    : '<p class="muted">No receipts match.</p>'}
+  ${shown.length ? groups.map(([d, cs]) => `<h4 class="ch-day">${esc(d)}</h4><div class="ch-list">${cs.map(one).join('')}</div>`).join('') : '<p class="muted">Nothing here yet.</p>'}
   ${older > 0 ? `<button class="btn tx-more" id="rc-more" type="button">Show more · ${older.toLocaleString()} older</button>` : ''}`;
 }
 function exportCsv(list) {
@@ -88,7 +96,7 @@ async function loadActivityNow(ctx, { silent = false } = {}) {
       if (!d.history.length && !isParanoid()) throw new Error('our node has no indexed history for this address yet');
       r = { fetchedAt: n.fetchedAt || new Date().toISOString(), historyComplete: false };
       a = { schema: 'node', items: d.history.map(t => ({ id: /^[a-f0-9]{64}$/.test(t.txid) ? t.txid : null, height: Number.isSafeInteger(t.height) ? t.height : null, prov: t.provenance === 'node-verified' ? 'node-verified' : 'explorer-indexed',
-        received: t.receivedMicro, spent: t.spentMicro, fee: Number.isSafeInteger(t.feeMicro) && t.feeMicro >= 0 ? String(t.feeMicro) : null, coinbase: t.coinbase === true, confirmations: Number.isSafeInteger(t.confirmations) ? t.confirmations : null })) };
+        received: t.receivedMicro, spent: t.spentMicro, fee: Number.isSafeInteger(t.feeMicro) && t.feeMicro >= 0 ? String(t.feeMicro) : null, coinbase: t.coinbase === true, confirmations: Number.isSafeInteger(t.confirmations) ? t.confirmations : null, ts: Number.isSafeInteger(t.ts) ? t.ts : null, kind: t.kind, stake: t.stake })) };
       own = true;
     } catch (nodeErr) {
       if (isParanoid()) throw new Error('our node is not reachable, and Paranoid mode allows only our node');
@@ -103,6 +111,8 @@ async function loadActivityNow(ctx, { silent = false } = {}) {
     if (lastAddr !== ctx.state.address) { lastAddr = ctx.state.address; rShown = PAGE_FIRST; }
     const draw = () => { setHTML(box, panel(`<div class="asset-section-header"><h3>Receipts</h3><span class="small-chip">${all.length} saved · newest first · ${own ? 'checked by our node' : 'backup index'}</span></div>${receiptsHtml(all)}`, 'settings-panel'));
       box.querySelectorAll('[data-tx]').forEach(b => b.onclick = () => openTx(b.dataset.tx));
+      box.querySelectorAll('[data-open]').forEach(b => b.onclick = () => { rOpen = rOpen === b.dataset.open ? null : b.dataset.open; draw(); });
+      box.querySelectorAll('.ch-bar i[data-w]').forEach(i => { i.style.width = i.dataset.w + '%'; });
       box.querySelectorAll('[data-rf]').forEach(b => b.onclick = () => { rFilter = b.dataset.rf; rShown = PAGE_FIRST; draw(); });
       const w = el('rc-wallet'); if (w) w.onchange = () => { rWallet = w.value; rShown = PAGE_FIRST; draw(); };
       const more = el('rc-more'); if (more) more.onclick = () => { rShown += PAGE_MORE; draw(); };

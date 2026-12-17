@@ -30,7 +30,7 @@ test('every funded capability is disabled with a reason and blockers; remote con
   assert.throws(() => cap('nope'));
 });
 test('router: plan names, legacy hashes, garbage falls back to Home', () => {
-  assert.deepEqual(ROUTES, ['Home', 'Wallet', 'Send', 'Receive', 'Charge', 'Gift', 'Assets', 'Activity', 'Receipts', 'Explorer', 'Contacts', 'Swap', 'NFTs', 'Collections', 'Market', 'Stores', 'Chat', 'Mining', 'Shop', 'Ecosystem', 'Settings', 'Security']);
+  assert.deepEqual(ROUTES, ['Home', 'Wallet', 'Send', 'Receive', 'Charge', 'Gift', 'Assets', 'Activity', 'Receipts', 'Explorer', 'Contacts', 'Swap', 'NFTs', 'Collections', 'Market', 'Stores', 'Chat', 'Mining', 'Shop', 'Ecosystem', 'Social', 'Staking', 'Settings', 'Security']);
   assert.deepEqual(parseRoute('#Explorer/block/123'), { name: 'Explorer', params: ['block', '123'] });
   assert.deepEqual(parseRoute('#Stores/o/SABCDEFGHJKL/receipt'), { name: 'Stores', params: ['o', 'SABCDEFGHJKL', 'receipt'] });
   assert.deepEqual(parseRoute('#Stores/o/SABCDEFGHJKL/<x>'), { name: 'Stores', params: ['o', 'SABCDEFGHJKL'] });
@@ -77,7 +77,9 @@ test('every capability has a human label', async () => {
 test('sidebar groups: every page appears exactly once, Send above Receive', async () => {
   const { NAV, ROUTES, BOTTOM, groupOf } = await import('../deploy/js/core/router.js');
   const listed = NAV.flatMap(n => n.route ? [n.route] : n.items);
-  assert.deepEqual([...listed].sort(), [...ROUTES].sort());
+  // The Learn group (11 Dec) lists three pages that are not main routes: How it works, the film and the Roadmap.
+  assert.deepEqual([...listed].sort(), [...ROUTES, 'About', 'Film', 'Roadmap'].sort()); assert.deepEqual(NAV.find(n => n.group === 'Learn').items, ['About', 'Film', 'Roadmap']); assert.equal(groupOf('Film'), 'Learn');
+  assert.ok(NAV.findIndex(n => n.group === 'Learn') > NAV.findIndex(n => n.route === 'Ecosystem') && NAV.findIndex(n => n.group === 'Learn') < NAV.findIndex(n => n.route === 'Security'), 'Learn sits near the bottom, above Security and Settings');
   assert.equal(new Set(listed).size, listed.length);
   const w = NAV.find(n => n.group === 'Wallet').items; assert.ok(w.indexOf('Send') < w.indexOf('Receive'));
   assert.ok(BOTTOM.indexOf('Send') < BOTTOM.indexOf('Receive'));
@@ -101,4 +103,11 @@ test('receipts: transaction ID read from an ID, an explorer link or a receipt li
   assert.equal(txidFrom('https://parano1dworld.com/#Explorer/tx/' + id), id);
   assert.equal(txidFrom('noid:receipt?txid=' + id), id);
   assert.equal(txidFrom('hello'), null); assert.equal(txidFrom('ab'.repeat(31)), null);
+});
+
+test('menu: the default order ends with Ecosystem, Learn, Security, Settings (owner, 13 Dec)', async () => {
+  const { NAV } = await import('../deploy/js/core/router.js');
+  const names = NAV.map(n => n.route || n.group);
+  assert.deepEqual(names.slice(-4), ['Ecosystem', 'Learn', 'Security', 'Settings']);
+  assert.ok(names.indexOf('Social') < names.indexOf('Ecosystem'));
 });

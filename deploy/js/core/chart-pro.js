@@ -1,4 +1,4 @@
-import * as PI_ from './chart-indicators.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as PI_ from './chart-indicators.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 const NS = 'http://www.w3.org/2000/svg';
 const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
 const icon = d => { const s = document.createElementNS(NS, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.7'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round');
@@ -177,6 +177,7 @@ function create(root, opt) {
     else if (S.drag) { const d = S.draw[S.drag.n]; if (S.drag.h >= 0) d.pts[S.drag.h] = pt(m); else { const di = I(m.x) - I(S.drag.m.x), k = P(m.y) / P(S.drag.m.y); d.pts = S.drag.orig.map(q => ({ i: q.i + di, p: q.p * k })); } }
     cv.style.cursor = S.tool !== 'cursor' ? 'crosshair' : m.x > L.pw ? 'ns-resize' : hit(m) ? 'pointer' : 'crosshair'; schedule(); });
   cv.addEventListener('pointerup', () => { if (S.drag && !S.drag.pan) save(); S.drag = null; });
+  cv.addEventListener('pointercancel', () => { S.drag = null; S.cross = null; draw(); });
   cv.addEventListener('pointerleave', () => { S.cross = null; draw(); });
   cv.addEventListener('wheel', e => { e.preventDefault(); const m0 = pos(e); if (m0.x > L.pw) { S.yz = Math.max(.05, Math.min(40, S.yz * (e.deltaY > 0 ? 1.1 : 1 / 1.1))); schedule(); return; } const m = m0, c = I(m.x) + .5, k = e.deltaY > 0 ? 1.12 : 1 / 1.12, n = Math.max(12, Math.min(S.data.length + 40, (S.e - S.s) * k)), r = (c - S.s) / (S.e - S.s); S.s = c - n * r; S.e = S.s + n; schedule(); }, { passive: false });
   root.tabIndex = 0; root.addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z' || e.key === 'y')) { e.preventDefault(); (e.key === 'y' || e.shiftKey) ? api.redo() : api.undo(); return; } if ((e.key === 'Delete' || e.key === 'Backspace') && S.sel >= 0) { remember(); S.draw.splice(S.sel, 1); S.sel = -1; save(); draw(); } if (e.key === 'Escape') { S.pend = null; api.tool('cursor'); draw(); } });
@@ -186,7 +187,7 @@ function create(root, opt) {
 
   const api = {
     draw, state: S,
-    tool(k) { S.tool = k; [...rail.children].forEach(b => b.classList.toggle('on', b.dataset.k === k)); },
+    tool(k) { S.tool = k; cv.style.touchAction = k === 'cursor' ? '' : 'none'; [...rail.children].forEach(b => b.classList.toggle('on', b.dataset.k === k)); },
     addInd(id, p, extra = {}) { const def = PI_.BY[id]; if (!def) return null; remember(); const n = S.inds.filter(x => !PI_.BY[x.id]?.special).length, inst = { uid: ++S.uid, id, p: PI_.cleanParams(def, p), colors: extra.colors || [PAL[n % PAL.length], PAL[(n + 1) % PAL.length], PAL[(n + 2) % PAL.length], PAL[(n + 3) % PAL.length], PAL[(n + 4) % PAL.length]], width: extra.width || 1.4 }; inst.colors0 = inst.colors.slice(); inst.width0 = inst.width; S.inds.push(inst); syncLegend(); draw(); saveInds(); return inst.uid; },
     custom(m) { if (!PI_.check(m.expr).ok) return null; remember(); const n = S.inds.length, inst = { uid: ++S.uid, id: 'custom', name: String(m.name).slice(0, 40), expr: m.expr, pane: m.pane !== false, p: {}, colors: [m.color || PAL[(n + 3) % PAL.length]], width: 1.6 }; inst.colors0 = inst.colors.slice(); inst.width0 = inst.width; inst.orig = m.expr; S.inds.push(inst); syncLegend(); draw(); saveInds(); return inst.uid; },
     removeInd(uid) { remember(); S.inds = S.inds.filter(x => x.uid !== uid); syncLegend(); draw(); saveInds(); },

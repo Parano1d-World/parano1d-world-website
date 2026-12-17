@@ -1,5 +1,5 @@
-import { esc, el } from './dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { modal, closeModal } from './ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc, el } from './dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { modal, closeModal } from './ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 const KEY = 'p1w_large_pay_v1', MICRO = 1_000_000n, DEFAULT_NOID = '1000', WAIT_S = 10;
 export function largePaySettings() {
   try { const v = JSON.parse(localStorage.getItem(KEY) || '{}'); return { on: v.on === true, noid: /^\d{1,9}$/.test(String(v.noid ?? '')) ? String(v.noid) : DEFAULT_NOID }; }

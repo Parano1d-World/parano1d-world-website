@@ -1,8 +1,8 @@
-import { IS_DESKTOP_APP } from '../core/flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { serverLookupsOn } from '../core/privacy-level.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { KEYS, loadRaw, save, remove } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { IS_DESKTOP_APP } from '../core/flags.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { serverLookupsOn } from '../core/privacy-level.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { KEYS, loadRaw, save, remove } from '../core/store.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 export const hasConsent = () => loadRaw(KEYS.consent, 'session') === 'yes';
 export const revokeConsent = () => remove(KEYS.consent, 'session');

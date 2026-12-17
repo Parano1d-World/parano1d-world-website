@@ -1,15 +1,15 @@
-import { setNodeChip, offlineWord } from '../core/node-chip.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { dashMarkup, attachDash } from './wallet-dash.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { readAddress } from './shared.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { playUrl } from '../core/game-link.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { esc, ext } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { normalizeNetwork } from '../data/chain-reader.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { ASSET_V } from '../core/version.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setNodeChip, offlineWord } from '../core/node-chip.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { dashMarkup, attachDash } from './wallet-dash.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from '../core/vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { readAddress } from './shared.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { playUrl } from '../core/game-link.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { esc, ext } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { apiGet } from '../core/api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { normalizeNetwork } from '../data/chain-reader.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { ASSET_V } from '../core/version.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 export function desktopOs(ua = navigator.userAgent, plat = navigator.userAgentData?.platform || navigator.platform || '', touch = navigator.maxTouchPoints || 0) {
   if (/iPhone|iPad|iPod|Android/.test(ua) || (/Mac/.test(plat) && touch > 1)) return null;
@@ -19,8 +19,8 @@ function desktopCta() {
   let os = null; try { os = desktopOs(); } catch {}
   return `<a class="dw-cta" href="/desktop-wallet" id="home-dw"><span class="dw-cta-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0-4.5-4.5M12 15l4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span><span class="dw-cta-t"><b>${os ? `Download the Desktop Wallet for ${os}` : 'Get the Desktop Wallet'}</b><small>${os ? 'Free · wallet, explorer and one-click mining' : 'For Windows, Mac and Linux · open this page on your computer'}</small></span></a>`;
 }
-import { svgIcon } from '../core/icons.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { GAME_LIVE, APP_LINKS } from '../core/flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { svgIcon } from '../core/icons.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { GAME_LIVE, APP_LINKS } from '../core/flags.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const FEATURES = [
   { name: 'Wallet', desc: 'Create or restore a wallet in the official NOID format, protected by your password and PIN.', icon: 'Wallet', wi: 'home', go: 'Wallet', status: 'Encrypted on this device' },
@@ -37,6 +37,8 @@ const ECOSYSTEM = [
   ['https://docs.parano1d.org/', 'DOCUMENTATION', 'Docs', 'Guides and documentation', 'Wallet setup, backup, sync, fees and transaction guides.', 'docs.parano1d.org', false, 'receipts'],
 ];
 
+const LEARN = [['#Film', 'Film', 'Watch the film', 'How Parano1d works, in 3 minutes'], ['#About', 'About', 'How it works', 'Every piece of Parano1d World, explained'],
+  ['#Roadmap', 'Roadmap', 'Roadmap', 'Where every build stands'], ['/what-is-noid', 'Learn', 'What is NOID?', 'The coin and the chain, in plain words']];
 export default {
   title: 'Parano1d World',
   render: () => `<section class="world-hero" aria-labelledby="world-heading"><div class="world-hero-inner">
@@ -54,6 +56,8 @@ export default {
   <div class="world-lower home-dash" id="home-dash-wrap" hidden>${dashMarkup('hd')}</div>
   <section class="world-lower" id="world-features"><div class="section-top"><h2>Explore Parano1d World</h2><span class="fine-label">EACH CARD SHOWS ITS REAL STATUS</span></div>
   <div class="world-feature-grid">${FEATURES.map(x => `<button class="world-feature" data-go="${x.go}"><span class="feature-symbol" aria-hidden="true" data-wi="${x.wi}">${svgIcon(x.icon)}</span><b>${x.name}</b><span>${x.desc}</span><small>${x.status} <span aria-hidden="true">→</span></small></button>`).join('')}</div></section>
+  <section class="world-lower world-learn" id="world-learn" aria-labelledby="world-learn-h"><div class="section-top"><h2 id="world-learn-h">Learn</h2><span class="fine-label">NEW HERE? START WITH THE FILM</span></div>
+  <div class="world-learn-grid">${LEARN.map(([href, icon, name, desc]) => `<a class="world-learn-card" href="${href}"><span class="feature-symbol" aria-hidden="true">${svgIcon(icon)}</span><span><b>${name}</b><small>${desc}</small></span><span class="world-learn-go" aria-hidden="true">→</span></a>`).join('')}</div></section>
   <section class="world-links" aria-label="Parano1d ecosystem destinations"><div class="section-top"><div><span class="section-kicker">THE ECOSYSTEM</span><h2>Know where you're going.</h2></div><span class="fine-label">EXTERNAL SITES OPEN IN A NEW TAB ↗</span></div>
   <div class="network-health-line"><span id="network-summary" role="status" aria-live="polite">Checking…</span><button id="check-network" type="button" class="mini">Refresh ↻</button></div>
   <div class="ecosystem-grid">${ECOSYSTEM.map(([href, kind, sym, title, desc, host, feat, wi]) => href.startsWith('#') ? `<a href="${href}" class="ecosystem-card${feat ? ' featured' : ''}" aria-label="${esc(title)}, on this site"><span class="ecosystem-eyebrow">${kind} · THIS SITE</span><div class="ecosystem-symbol" aria-hidden="true" data-wi="${wi}">${svgIcon(sym)}</div><h3>${title}</h3><p>${desc}</p><strong>OPEN <span aria-hidden="true">→</span></strong><small>${host}</small></a>` : `<a href="${href}" target="_blank" rel="noopener noreferrer" class="ecosystem-card${feat ? ' featured' : ''}" aria-label="${esc(title)}, external site ${host}, opens in new tab"><span class="ecosystem-eyebrow">${kind} · EXTERNAL SITE</span><div class="ecosystem-symbol" aria-hidden="true" data-wi="${wi}">${svgIcon(sym)}</div><h3>${title}</h3><p>${desc}</p><strong>OPEN <span aria-hidden="true">↗</span></strong><small>${host}</small></a>`).join('')}</div></section>`,
@@ -61,6 +65,7 @@ export default {
     (async () => { let has = Boolean(readAddress()); try { has = has || (await V.wallets()).length > 0; } catch {}
       const w = el('home-dash-wrap'); if (has && w) { w.hidden = false; attachDash(ctx, 'hd'); } })();
     el('home-explore').onclick = () => el('world-features')?.scrollIntoView({ behavior: 'smooth' });
+    { const lb = document.getElementById('landing-learn'); if (lb) lb.onclick = () => el('world-learn')?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); }
     el('check-network').onclick = () => checkNetwork(ctx);
     checkNetwork(ctx);
   },

@@ -1,13 +1,16 @@
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { heading, esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { MARKET_DISCLOSURE, NOIDIUM_URL } from '../core/noidium.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { fillAssetMedia, assetMeta } from '../core/assetmeta.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { artworkOn } from '../core/holdings.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { watchPrice } from '../core/price.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { listing, listingFact, impersonates } from '../core/asset-listing.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { renderPair, attachPair, defaultPair } from './dex.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { dexOn } from '../core/flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { heading, esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { MARKET_DISCLOSURE, NOIDIUM_URL } from '../core/noidium.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { apiGet } from '../core/api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { fillAssetMedia, assetMeta } from '../core/assetmeta.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { artworkOn } from '../core/holdings.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { watchPrice } from '../core/price.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { listing, listingFact, impersonates } from '../core/asset-listing.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { renderPair, attachPair } from './dex.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { renderHome, attachHome } from './dex-home.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { renderNoid, attachNoid } from './noid-market.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+const isNoid = ctx => /^noid-?usdt$/i.test((ctx?.params || [])[0] || '');
+import { dexOn } from '../core/flags.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 const pairId = ctx => { const p = (ctx?.params || [])[0] || ''; return /^[a-f0-9]{64}$/.test(p) ? p : null; };
 
 const S = { markets: [], timer: null, focus: null, listed: null };
@@ -38,7 +41,7 @@ function row(m) {
 
 export default {
   title: 'Markets',
-  render: ctx => pairId(ctx) ? renderPair(pairId(ctx)) : `${dexOn() ? heading('MARKETS · SWAP WITH YOUR OWN WALLET', 'Markets.', 'Live prices of Parano1d native tokens from our own node. Tap a token for its chart, depth and swap; your own wallet checks and signs every swap.') : heading('MARKETS · PRICES ONLY', 'Token prices.', 'Live prices of Parano1d native tokens, read from our own node. Parano1d World does not trade, buy or sell. To trade, go to Noidium.')}
+  render: ctx => isNoid(ctx) ? renderNoid() : pairId(ctx) ? renderPair(pairId(ctx)) : dexOn() ? renderHome() : `${dexOn() ? heading('MARKETS · SWAP WITH YOUR OWN WALLET', 'Markets.', 'Live prices of Parano1d native tokens from our own node. Tap a token for its chart, depth and swap; your own wallet checks and signs every swap.') : heading('MARKETS · PRICES ONLY', 'Token prices.', 'Live prices of Parano1d native tokens, read from our own node. Parano1d World does not trade, buy or sell. To trade, go to Noidium.')}
 ${dexOn() ? '' : `  <section class="panel mk-trade" aria-label="Trade on Noidium"><div><h3>Trading is on Noidium</h3><p class="muted">Noidium is an independent service. Parano1d World only shows prices; it never places orders or holds funds.</p></div>${noidiumLogoLink('btn subtle')}</section>`}
   <section class="panel mk-noidhero" id="mk-noid" aria-label="NOID price" aria-live="polite"><div class="mk-nh-top"><span class="section-kicker">NOID · US DOLLAR</span><span class="mk-nh-upd" id="mk-nh-upd"></span></div>
    <div class="mk-nh-row"><b class="mk-nh-price" id="mk-nh-price">—</b><span class="mk-nh-chg" id="mk-nh-chg" data-dir="flat"></span></div>
@@ -52,8 +55,9 @@ ${dexOn() ? '' : `  <section class="panel mk-trade" aria-label="Trade on Noidium
 
   attach(ctx) {
     clearInterval(S.timer);
+    if (isNoid(ctx)) return attachNoid(ctx);
     if (pairId(ctx)) return attachPair(ctx, pairId(ctx));
-    if (dexOn() && !(ctx?.params || []).length) { defaultPair().then(id => { if (id && location.hash.replace(/^#/, '') === 'Swap') location.replace('#Swap/' + id); }, () => {}); }
+    if (dexOn()) return attachHome(ctx);
     S.focus = null;
     const alive = () => Boolean(el('mk-rows'));
     const paint = () => {

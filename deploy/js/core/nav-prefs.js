@@ -1,4 +1,4 @@
-import { NAV, NAV_LABEL } from './router.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { NAV, NAV_LABEL } from './router.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const KEY = 'p1w_nav_v1';
 export const LOCKED = Object.freeze(['Settings', 'Security']);

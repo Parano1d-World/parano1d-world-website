@@ -1,13 +1,13 @@
-import { whilePaying } from '../core/payment-busy.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { load, KEYS } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { engine } from '../engine/engine.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { formatMicro } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { parseEscrow, escrowCall } from '../engine/escrow.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { localNodeReady, paymentContextLocally, sendLocally } from '../core/local-verifier.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { whilePaying } from '../core/payment-busy.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { load, KEYS } from '../core/store.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from '../core/vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { engine } from '../engine/engine.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { formatMicro } from '../core/validation.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { apiGet } from '../core/api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { parseEscrow, escrowCall } from '../engine/escrow.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { localNodeReady, paymentContextLocally, sendLocally } from '../core/local-verifier.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const JOURNAL = 'p1w_pending_v1', KEEP_MS = 6 * 3600_000;
 const RANK = { authorized: 1, submitted: 2, confirmed: 3, completed: 3, failed: 3 }, mem = new Map();
@@ -123,6 +123,10 @@ export async function maxNoid(owner) {
   throw new Error('This wallet has too many small coins to send in one payment. Send a smaller amount first.');
 }
 
+export async function combineSnapshot(owner) {
+  const ctx = await payContext(owner), { coinStates } = await import('../core/coin-space.js?v=20261122b-v252-c9951b958-05b0ba3e2c');
+  return { coins: coinStates(ctx.slots, owner, reservedSlots(owner), (ctx.fees || []).length), maxInputs: (ctx.fees || []).length, height: ctx.height ?? null };
+}
 export async function planCombine(owner) {
   const ctx = await payContext(owner), reserved = new Set(reservedSlots(owner)), fees = (ctx.fees || []).map(f => BigInt(f));
   const coins = (ctx.slots || []).filter(x => x && !x.empty && x.owner === owner && !reserved.has(x.slot_index) && /^\d{1,20}$/.test(String(x.value)) && BigInt(x.value) > 0n)
@@ -149,12 +153,12 @@ function windowOf(plan) {
   return { ...(Number.isSafeInteger(h) && h > 0 ? { validThrough: h + TX_EPOCH_BLOCKS } : {}), ...(refs.length ? { inputRefs: refs } : {}) };
 }
 export const authorizeAndSubmit = args => whilePaying(() => authorizeAndSubmitInner(args));
-async function authorizeAndSubmitInner({ walletId, owner, to, units, plan, note = '', kind = 'NOID', label = '', noidOut, home = false }) {
-  { const lp = await import('../core/large-payment.js?v=20261122b-v252-cacc9602f-0338806c3f'), fee = BigInt(plan.fee ?? plan.review?.fee_micronoid ?? 0), noid = BigInt(noidOut ?? (kind === 'NOID' ? units : 0));
+async function authorizeAndSubmitInner({ walletId, owner, to, units, plan, note = '', kind = 'NOID', label = '', noidOut, home = false, lock = null }) {
+  { const lp = await import('../core/large-payment.js?v=20261122b-v252-c9951b958-05b0ba3e2c'), fee = BigInt(plan.fee ?? plan.review?.fee_micronoid ?? 0), noid = BigInt(noidOut ?? (kind === 'NOID' ? units : 0));
     if (!(await lp.largePaymentPause(noid + fee, `${formatMicro(noid + fee).replace(/\.?0+$/, '')} NOID including the fee`))) return { ok: false, cancelled: true, error: 'Cancelled. Nothing was signed or sent.' }; }
   progress('Signing on this device', 'Your wallet engine is authorizing the payment. This takes about 10–20 seconds; keep this tab open.');
   let auth;
-  try { auth = await V.authorizeOperation(walletId, plan.operation, plan.review.txid); }
+  try { auth = await V.authorizeOperation(walletId, plan.operation, plan.review.txid, lock); }
   catch (x) { return failed(x.message + ' Nothing was sent.'); }
   const rec = { txid: auth.txid, owner, to, units: String(units), fee: String(plan.fee ?? plan.review.fee_micronoid ?? '0'), kind, label, note, intent_hex: auth.intent_hex, at: Date.now(), state: 'authorized', home: Boolean(home),
     noid: String(noidOut ?? (kind === 'NOID' ? units : 0)),
@@ -203,7 +207,7 @@ export function banner(text, tone = 'ok') {
   box.append(b); while (box.children.length > 3) box.firstElementChild.remove(); setTimeout(() => b.remove(), 9000);
 }
 function sentHome(rec) {
-  closeModal(); location.hash = '#Home';
+  closeModal(); location.hash = '#Wallet';
   banner(`Sent ${whatOf(rec)} · confirming · to ${short(rec.to)} · tx ${rec.txid.slice(0, 6)}…${rec.txid.slice(-4)}`);
 }
 export function pendingFor(owner) {
@@ -246,7 +250,7 @@ export async function reconcile({ now = Date.now(), force = false } = {}) {
     if (r?.ok !== false && (r?.data || r?.tx || r?.height)) {
       const h = Number(r?.height ?? r?.data?.height ?? r?.tx?.height), c0 = confOf(r);
       Object.assign(p, { state: 'confirmed', confirmedAt: now, conf: c0 ?? 1, final: c0 !== null && c0 >= FINALITY, ...(Number.isSafeInteger(h) && h > 0 ? { block: h } : {}) }); mem.set(p.txid, { ...p }); changed = true;
-      import('../core/notify.js?v=20261122b-v252-cacc9602f-0338806c3f').then(n => n.notify(`${kindWord(p)} confirmed`, `${whatOf(p)} · in a block`, 'p1w-conf', p.kind === 'NOID' ? 'sent-noid' : p.kind === 'nft' ? 'sent-nft' : 'sent-token')).catch(() => {});
+      import('../core/notify.js?v=20261122b-v252-c9951b958-05b0ba3e2c').then(n => n.notify(`${kindWord(p)} confirmed`, `${whatOf(p)} · in a block`, 'p1w-conf', p.kind === 'NOID' ? 'sent-noid' : p.kind === 'nft' ? 'sent-nft' : 'sent-token')).catch(() => {});
       banner(`${kindWord(p)} confirmed · ${whatOf(p)} · to ${short(p.to)} · in a block`); continue;
     }
     const refs = p.inputRefs || [];
@@ -294,6 +298,12 @@ export function bindPending(root, after) {
   root.querySelectorAll('[data-resubmit]').forEach(b => b.onclick = async () => { const p = pendingList().find(x => x.txid === b.dataset.resubmit); if (!p) return; progress('Resubmitting', 'Sending the same signed payment again (no new authorization)…'); await submit(p); after?.(); });
 }
 
+export async function planLock(owner, { asset_id, units, unlock_height }) {
+  const base = await planNative(owner, { action: 'transfer_token', asset_id, units: String(units), recipient: owner });
+  const r = await engine({ op: 'plan_lock', operation: base.operation, asset_id, units: String(units), unlock_height: Number(unlock_height) });
+  if (!r.ok) throw new Error(r.error + ' Nothing was signed.');
+  return { operation: r.operation, review: { ...r.review, fee_micronoid: String(base.fee) }, fee: base.fee, lock: r.lock };
+}
 export async function planNative(owner, request, { market = false } = {}) {
   const r = await post('/api/wallet/native', { owner, request }, market && ['buy_nft', 'list_nft', 'cancel_listing'].includes(request?.action) ? { 'x-p1w-client': 'parano1d-world-web-market' } : {});
   const plan = r.plan, review = plan?.review || {};

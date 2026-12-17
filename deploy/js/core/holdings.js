@@ -1,7 +1,7 @@
-import { apiGet } from './api.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { serverLookupsOn } from './privacy-level.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { IS_DESKTOP_APP } from './flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { verifyHoldingsLocally, localVerifyOn } from './local-verifier.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { apiGet } from './api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { serverLookupsOn } from './privacy-level.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { IS_DESKTOP_APP } from './flags.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { verifyHoldingsLocally, localVerifyOn } from './local-verifier.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const KEY = 'parano1d_holdings_v2';
 const mem = new Map(); const inflight = new Map(); const subs = new Set();

@@ -1,11 +1,11 @@
-import { DASHBOARD, NODE_P2P_PORT } from '../core/local-ports.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { el, esc } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { svgIcon } from '../core/icons.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { listAccounts } from '../core/accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { listDevices } from '../core/device.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { qrSvg } from './receive.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { rigCard, updatedLine } from './rig-card.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { DASHBOARD, NODE_P2P_PORT } from '../core/local-ports.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { el, esc } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { svgIcon } from '../core/icons.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { listAccounts } from '../core/accounts.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { listDevices } from '../core/device.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { qrSvg } from './receive.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { rigCard, updatedLine, rigProblemHtml, localGpuProblem } from './rig-card.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const SITE_PAIR = 'https://parano1dworld.com/#Mining/pair/';
 const BUSY = ['starting', 'downloading', 'verifying', 'waiting', 'running', 'installing', 'pairing'];
@@ -68,11 +68,11 @@ function wirePhone(box, again) {
   };
 }
 
-export async function thisComputerCard(box, { pairWith, refresh }) {
+export async function thisComputerCard(box, { pairWith, refresh }, { recheck = false } = {}) {
   if (!box) return;
   clearTimeout(timer);
   let st;
-  try { st = await call('status'); } catch (e) { setHTML(box, `<span class="section-kicker">THIS COMPUTER</span><h3>Mining on this computer</h3><p class="error">${esc(e.message)}</p>`); return; }
+  try { st = await call('status' + (recheck ? '?check=1' : '')); } catch (e) { setHTML(box, `<span class="section-kicker">THIS COMPUTER</span><h3>Mining on this computer</h3><p class="error">${esc(e.message)}</p>`); return; }
   if (!st.supported) { setHTML(box, '<span class="section-kicker">THIS COMPUTER</span><h3>Mining on this computer</h3><p class="muted">There is no official Parano1d node for this computer\'s processor, so mining can\'t be installed here.</p>'); return; }
   const win = st.platform === 'win32';
   const job = st.job, busy = job && BUSY.includes(job.state);
@@ -82,14 +82,16 @@ export async function thisComputerCard(box, { pairWith, refresh }) {
   lastJob = job;
   const status = job ? `<p class="${job.state === 'failed' ? 'error' : 'muted'}" role="status" id="tp-job">${esc(jobText(job))}</p>` : '<p class="muted" role="status" id="tp-job"></p>';
 
+  const gpuIssue = win && !st.installed ? localGpuProblem(st.hw) : null, gpuOk = !gpuIssue;
   if (!st.installed) {
     const wallets = listAccounts().filter(a => a.role !== 'game');
     setHTML(box, `<span class="section-kicker">THIS COMPUTER</span><h3>Install mining on this computer</h3>
      <p class="muted">${win ? 'The app downloads the signed rig kit, checks it, and installs the mining dashboard and miner after Windows asks your permission.' : 'The app downloads the official Parano1d node, checks its fingerprint and your processor, and runs mining in the background for your user account only (no administrator password).'} Nothing else on this computer is changed.</p>
      ${wallets.length ? `<form id="tp-form" class="form-stack" novalidate>
       ${win ? `<fieldset class="tp-kind"><legend class="input-label">WHAT MINES</legend>
-       <label class="check-row"><input type="radio" name="tp-kind" value="gpu" checked/> NVIDIA graphics card (GPU, pool)</label>
-       <label class="check-row"><input type="radio" name="tp-kind" value="cpu"/> Processor (CPU, solo with its own node)</label></fieldset>` : `<input type="hidden" name="tp-kind" value="cpu"/><p class="muted small">This computer mines with its processor (CPU), solo, with its own copy of the Parano1d node. The node downloads the blockchain first, then mines.</p>`}
+       <label class="check-row"><input type="radio" name="tp-kind" value="gpu" ${gpuOk ? 'checked' : 'disabled'}/> NVIDIA graphics card (GPU, pool)${gpuOk ? '' : ' · unavailable here'}</label>
+       <label class="check-row"><input type="radio" name="tp-kind" value="cpu" ${gpuOk ? '' : 'checked'}/> Processor (CPU, solo with its own node)</label></fieldset>
+       ${gpuIssue ? rigProblemHtml(gpuIssue, { checkId: 'tp-check' }) : ''}${st.hw?.laptop ? '<p class="muted small">Mining makes laptops run hot and drains the battery. Keep it plugged in and on a hard surface. It uses half the processor and stops on battery.</p>' : ''}` : `<input type="hidden" name="tp-kind" value="cpu"/><p class="muted small">This computer mines with its processor (CPU), solo, with its own copy of the Parano1d node. The node downloads the blockchain first, then mines.</p>`}
       <label class="check-row" id="tp-p2p-row" ${win ? 'hidden' : ''}><input type="checkbox" id="tp-p2p"/> Let other nodes connect in${win ? ' (opens the P2P port in Windows Firewall)' : ` (port ${NODE_P2P_PORT}; your system may ask to allow incoming connections)`}</label>
       <label class="input-label" for="tp-payout">PAYOUT ADDRESS</label><select id="tp-payout">${wallets.map(a => `<option value="${esc(a.address)}">${esc(a.nickname || 'Wallet')} · ${esc(a.address.slice(0, 8))}…${esc(a.address.slice(-6))}</option>`).join('')}</select>
       <label class="check-row"><input type="checkbox" id="tp-start" checked/> Start mining when it's installed</label>
@@ -100,6 +102,8 @@ export async function thisComputerCard(box, { pairWith, refresh }) {
     if (f) {
       const kind = () => (f.querySelector('input[name=tp-kind]:checked') || f.querySelector('input[name=tp-kind]'))?.value;
       f.querySelectorAll('input[type=radio][name=tp-kind]').forEach(r => r.onchange = () => { el('tp-p2p-row').hidden = kind() !== 'cpu'; });
+      if (win) el('tp-p2p-row').hidden = kind() !== 'cpu';
+      if (el('tp-check')) el('tp-check').onclick = () => thisComputerCard(box, { pairWith, refresh }, { recheck: true });
       f.onsubmit = async e => {
         e.preventDefault(); el('tp-install').disabled = true;
         try { await call('install', { kind: kind(), p2p: el('tp-p2p').checked, payout: el('tp-payout').value, label: el('tp-payout').selectedOptions[0]?.textContent.split(' · ')[0] || '', start: el('tp-start').checked }); }
@@ -114,7 +118,7 @@ export async function thisComputerCard(box, { pairWith, refresh }) {
     const dashName = win ? 'Open "Parano1d Mining" from the desktop or restart the computer.' : 'Press Update Miner to restart it.';
     setHTML(box, `<span class="section-kicker">THIS COMPUTER</span>${ctl ? '' : '<h3>Mining is installed here</h3>'}
      ${!st.dashboard ? `<p class="muted">The mining dashboard is not running. ${dashName}</p>` : ctl ? `${rigCard({ name: 'This computer', state: ctl.running ? 'mining' : 'idle', hashrate: ctl.hashrate || (ctl.mode === 'cpu-solo' ? 'starting (the node syncs first)' : null), accepted: ctl.accepted ?? undefined, rejected: ctl.rejected, startedAt: ctl.startedAt, mode: ctl.mode, pool: ctl.pool, worker: ctl.worker, payout: ctl.payout || null })}
-       ${ctl.note ? `<p class="muted small">${esc(ctl.note)}</p>` : ''}` : `<p class="error">${esc(ctlErr || 'The dashboard did not answer.')}</p>`}
+       ${ctl.note ? `<p class="muted small">${esc(ctl.note)}</p>` : ''}${ctl.problem ? rigProblemHtml(ctl.problem, { checkId: 'tp-check' }) : ''}` : `<p class="error">${esc(ctlErr || 'The dashboard did not answer.')}</p>`}
      ${st.updateAvailable ? '<p class="muted"><b>Update Miner available.</b> Updating keeps your settings, wallets and paired devices; mining stops while files are replaced.</p>' : st.latest ? '<p class="muted small">The miner is up to date.</p>' : ''}
      <div class="rig-actions">
       ${ctl ? (ctl.running ? `<button class="btn" id="tp-stop" ${busy ? 'disabled' : ''}>Stop mining</button>` : `<button class="btn primary" id="tp-start" ${busy ? 'disabled' : ''}>Start mining</button>`) : ''}
@@ -135,6 +139,7 @@ export async function thisComputerCard(box, { pairWith, refresh }) {
     if (el('tp-update')) el('tp-update').onclick = () => go('update', {});
     if (el('tp-start')) el('tp-start').onclick = () => go('start', {});
     if (el('tp-stop')) el('tp-stop').onclick = () => go('stop', {});
+    if (el('tp-check')) el('tp-check').onclick = () => go('check', {});
     if (el('tp-remove')) el('tp-remove').onclick = () => { if (el('tp-confirm').value.trim().toUpperCase() !== 'UNINSTALL') { el('tp-job').textContent = 'Type UNINSTALL to confirm.'; return; } go('uninstall', { confirm: 'UNINSTALL', deleteChain: el('tp-chain').checked }); };
     wirePhone(box, again);
     if (el('tp-pair')) el('tp-pair').onclick = async () => { el('tp-pair').disabled = true; try { const { code } = await call('pair-code', {}); await pairWith(code, 'Desktop Wallet'); setRemote('1'); refresh?.(); } catch { setRemote('0'); } again(); };

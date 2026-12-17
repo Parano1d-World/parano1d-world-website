@@ -1,10 +1,10 @@
-import { applyTheme } from './core/theme.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { apiGet } from './core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from './core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { originWarnings, cleanNativeRequest } from './core/connect-rules.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { planNative } from './features/wallet-send.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { tradeBlockedHere, TRADE_OFF_TEXT } from './core/regions.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { checkTrade } from './core/trade-check.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { applyTheme } from './core/theme.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { apiGet } from './core/api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from './core/vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { originWarnings, cleanNativeRequest } from './core/connect-rules.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { planNative } from './features/wallet-send.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { tradeBlockedHere, TRADE_OFF_TEXT } from './core/regions.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { checkTrade } from './core/trade-check.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 applyTheme();
 const host = window.p1wDesktopHost;
@@ -69,6 +69,7 @@ function trade(origin, owner, q) {
       catch (e) { c = { ok: false, error: e.message + ' Nothing was signed.' }; }
       if (!c.ok) { show(siteCard(origin, 'asked for a swap'), h('section', { class: 'panel rv-bad' }, h('p', { class: 'cx-warnline', id: 'cx-refused' }, c.error)), h('div', { class: 'cx-bar' }, h('button', { class: 'btn primary', id: 'cx-no', type: 'button', onclick: () => resolve(null) }, 'OK'))); return; }
       q = c.request; if (c.updated) note = 'Price updated: the market moved since the site quoted. These are this wallet’s numbers now.';
+      if (c.warn) note = (note ? note + ' ' : '') + c.warn;
     }
     const ws = await V.wallets().catch(() => []), w = ws.find(x => x.addresses?.[0]?.address === owner);
     const status = h('p', { class: 'muted', id: 'cx-status', role: 'status' }, 'Preparing and checking the exact terms…');

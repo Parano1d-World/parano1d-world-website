@@ -1,11 +1,11 @@
-import { DASHBOARD, NODE_P2P_PORT } from '../core/local-ports.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { copyText } from '../core/clipboard.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { isPublicAddress, normalizeAddress } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { KEYS, load } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { IS_DESKTOP_APP } from '../core/flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { DASHBOARD, NODE_P2P_PORT } from '../core/local-ports.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { copyText } from '../core/clipboard.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { isPublicAddress, normalizeAddress } from '../core/validation.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { KEYS, load } from '../core/store.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from '../core/vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { IS_DESKTOP_APP } from '../core/flags.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 export const CORE_VERSION = '2.1.0';
 export const CORE_RELEASE = `https://github.com/proof-native/parano1d/releases/download/v${CORE_VERSION}`;
@@ -60,13 +60,20 @@ export function stepsFor(platform, kind, d, addr) {
   const A = addr || 'o1YOUR_ADDRESS', T = d.platform === 'mac' ? '$(( $(sysctl -n hw.logicalcpu) / 2 ))' : '$(( $(nproc) / 2 ))';
   const kit = IS_DESKTOP_APP ? `<button type="button" class="btn primary" id="ms-kit-save">Download the rig kit</button> <span class="small" id="ms-kit-status" role="status"></span>`
     : `<a class="btn primary aslink" href="/downloads/parano1d-world-rig-kit.zip" download>Download the rig kit</a>`;
-  if (platform === 'windows') return [
+  if (platform === 'windows') {
+    const kitSteps = [
     ['Download the rig kit', `One ZIP with everything. ${kit} <span class="muted ms-hash" id="ms-kit-hash"></span>`],
     ['Unzip and start it', 'Right-click the ZIP → <b>Extract All</b> → <b>Extract</b>. Open the new folder and double-click <b>Start-Here.cmd</b>.<ul class="ms-prompts"><li>"Windows protected your PC" → <b>More info</b> → <b>Run anyway</b> (the kit is open source and not code-signed yet).</li><li>"Do you want to allow this app to make changes to your device?" → <b>Yes</b>. A blue setup window opens.</li></ul>'],
     ['Answer the setup questions', `Type each answer and press <b>Enter</b>:<ul class="ms-prompts"><li><b>First screen (a menu with E and numbers 0–7):</b> type the letter <b>E</b> for <b>Easy setup</b> and press Enter. Pressing Enter on its own also picks E. Don't choose a number: E does everything for you.</li><li>GPU or CPU → type <b>${kind === 'gpu' ? 'G' : 'C'}</b>.</li><li>It lists what it will install. "Start now?" → type <b>Y</b>.</li>${kind === 'gpu' ? '' : `<li>"Accept incoming peers on port ${NODE_P2P_PORT}?" → <b>Y</b> recommended (helps the network; opens one firewall port for the node only) or <b>N</b>.</li>`}</ul>${kind === 'gpu' ? 'It installs the mining dashboard (GPU mining needs no node)' : 'It installs the official Parano1d node in miner mode (checked against its SHA256SUMS) and the mining dashboard'}${' '}and Node.js if this PC doesn't have it. It adds a <b>Parano1d Mining</b> desktop shortcut and opens the dashboard already signed in. The setup window closes by itself 15 seconds after "All set". It never asks for anything secret: only your public o1 payout address.`],
     ['Pick your wallet and press one button', `In the dashboard choose your wallet${addr ? ' (or paste the address below)' : ''} and press <b>${kind === 'gpu' ? 'Mine with NVIDIA GPU' : 'Mine with CPU'}</b>. ${kind === 'gpu' ? 'The first start downloads the GB GPU miner (about 30 seconds), verifies it and mines on every NVIDIA card through GB Pool. To use another pool, tap LuckyPool, Suprnova or More pools on the same card: nothing else to install. Set GPU power % and a temperature limit under Power &amp; safety.' : `It mines with ${threadsText(d, T)} once the node has caught up with the network.`}${addr ? cmd(addr, 'Copy address') : ''}`],
-    ['Control it from your phone (optional)', 'On the dashboard press <b>Show pairing QR</b> and scan it with your phone. It opens this page and pairs by itself. Start, stop, power and safety then work from anywhere.'],
-  ];
+    ['Control it from your phone (optional)', 'On the dashboard press <b>Show pairing QR</b> and scan it with your phone. It opens this page and pairs by itself. Start, stop, power and safety then work from anywhere.']];
+    const hand = `<details class="ms-byhand"><summary>Or use the rig kit by hand (a computer used only for mining)</summary><ol class="ms-steps">${kitSteps.map(([t, b]) => `<li><b>${t}</b><div>${b}</div></li>`).join('')}</ol></details>`;
+    return [
+      ['Get the Parano1d World app', IS_DESKTOP_APP ? 'You already have it: this is the app.' : `<a class="btn primary aslink" href="/desktop-wallet.html">Download for Windows</a><p class="muted">Open the download, then double-click <b>Install.cmd</b>. It installs for your user and opens the app.</p>`],
+      ['Press Install mining', `In the app open <b>Mining</b> → <b>This computer</b>, pick your wallet and press <b>Install mining</b>. It checks your graphics card first: ${kind === 'gpu' ? 'with an NVIDIA card it mines on the GPU' : 'it mines with the processor'}. Windows asks "Allow this app to make changes?" once: choose <b>Yes</b>. Nothing to type.`],
+      ['Mining starts', 'The app shows the hashrate, each graphics card and its power, and any problem with how to fix it. Pair your phone there to control it from anywhere.' + hand],
+    ];
+  }
   if (platform === 'linux' && kind === 'gpu') return [
     ['Check your NVIDIA driver', `Linux x86_64 only. Driver 580 or newer is needed (no CUDA Toolkit). ${cmd('nvidia-smi')}`],
     ['Download and verify the GPU miner', cmd(`mkdir -p ~/noid-gpu && cd ~/noid-gpu\ncurl -LO ${GB_RELEASE}/parano1d-miner-${GB_VERSION}-linux.tar.gz\ncurl -LO ${GB_RELEASE}/SHA256SUMS\nsha256sum --ignore-missing -c SHA256SUMS\ntar xzf parano1d-miner-${GB_VERSION}-linux.tar.gz`) + '<p class="muted">The check must print <b>OK</b>. If it doesn’t, delete the files and stop.</p>'],

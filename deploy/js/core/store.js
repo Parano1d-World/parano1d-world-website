@@ -7,6 +7,7 @@ export const KEYS = Object.freeze({
   consent: 'parano1d_world_explorer_address_consent_v1',
   accounts: 'parano1d_world_accounts_v1',
   mainNick: 'parano1d_world_main_nickname_v1',
+  mainIcon: 'parano1d_world_main_icon_v1',
   backupPending: 'parano1d_world_backup_pending_v1',
   theme: 'parano1d_world_theme_v1',
   themeMigrated: 'parano1d_world_theme_v2',

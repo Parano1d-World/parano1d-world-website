@@ -1,6 +1,6 @@
-import { esc } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { fillAssetMedia } from '../core/assetmeta.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { artworkOn, setArtwork, bySerial } from '../core/holdings.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { fillAssetMedia } from '../core/assetmeta.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { artworkOn, setArtwork, bySerial } from '../core/holdings.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 export const fmtUnits = m => { if (m == null || !/^\d{1,30}$/.test(String(m))) return '—'; const v = BigInt(m), w = (v / 1000000n).toLocaleString('en-US'), f = (v % 1000000n).toString().padStart(6, '0').replace(/0+$/, ''); return f ? `${w}.${f}` : w; };
 export const fmtFloor = m => (m == null || !/^\d{1,30}$/.test(String(m)) ? null : fmtUnits(m) + ' NOID');

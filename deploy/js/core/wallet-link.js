@@ -1,6 +1,7 @@
 export const VERSION = 'p1wc1';
 export const LINK_BASE = 'https://parano1dworld.com/walletlink#';
 export const DESKTOP_BASE = 'parano1d-wallet://link#';
+export const GO_BASE = 'https://go.parano1dworld.com/walletlink#';
 export const MAX_BOX = 48 * 1024;
 export const MAX_PLAIN = 32 * 1024;
 export const UNPAIRED_MS = 10 * 60e3;
@@ -16,7 +17,7 @@ export const validSid = s => SID.test(s);
 
 export function parseLink(text) {
   const t = String(text || '').trim(); if (t.length > 300) return null;
-  const payload = t.startsWith(LINK_BASE) ? t.slice(LINK_BASE.length) : t.startsWith(DESKTOP_BASE) ? t.slice(DESKTOP_BASE.length) : t;
+  const payload = t.startsWith(LINK_BASE) ? t.slice(LINK_BASE.length) : t.startsWith(GO_BASE) ? t.slice(GO_BASE.length) : t.startsWith(DESKTOP_BASE) ? t.slice(DESKTOP_BASE.length) : t;
   const m = payload.match(/^p1wc1\.([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{87})$/); if (!m) return null;
   const pub = unb64u(m[2]); if (pub.length !== 65 || pub[0] !== 4) return null;
   return { sid: m[1], sitePub: m[2] };
@@ -81,3 +82,17 @@ async function tx(mode, fn) { const d = await db(); try { return await new Promi
 export const saveLink = (name, rec) => tx('readwrite', s => s.put(rec, name)).catch(() => {});
 export const loadLink = name => tx('readonly', s => s.get(name)).catch(() => null);
 export const forgetLink = name => tx('readwrite', s => s.delete(name)).catch(() => {});
+export async function listLinks() {
+  let d; try { d = await db(); } catch { return []; }
+  try { return await new Promise(res => { const out = [], t = d.transaction(STORE, 'readonly'), c = t.objectStore(STORE).openCursor();
+    c.onsuccess = () => { const cur = c.result; if (!cur) return; const v = cur.value, name = String(cur.key);
+      if (v && typeof v.origin === 'string' && ORIGIN.test(v.origin) && /^[sw]:/.test(name)) out.push({ name, side: name[0] === 's' ? 'site' : 'wallet', origin: v.origin, app: name[0] === 's' ? name.split(':').pop() : 'web', at: Number(v.at) || 0 });
+      cur.continue(); };
+    t.oncomplete = () => res(out); t.onerror = () => res(out); }); } finally { d.close(); }
+}
+export async function endLink(name, relaySend) {
+  const rec = await loadLink(name);
+  if (rec?.keys && rec.sid) { const site = name.startsWith('s:');
+    try { const ch = channel(rec.keys, rec.sid, site ? 's2w' : 'w2s', rec); await relaySend({ sid: rec.sid, to: site ? 'wallet' : 'site', box: await ch.seal({ type: 'bye' }) }); } catch {} }
+  await forgetLink(name);
+}

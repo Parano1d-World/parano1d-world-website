@@ -1,9 +1,9 @@
-import * as Sealed from '../core/sealed.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { isParanoid } from '../core/theme.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { localVerifyOn, verifyTxLocally } from '../core/local-verifier.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as Sealed from '../core/sealed.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { apiGet } from '../core/api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { isParanoid } from '../core/theme.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { localVerifyOn, verifyTxLocally } from '../core/local-verifier.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const KEY = 'p1w_receipts_v1', FINAL = 18, HEX64 = /^[0-9a-f]{64}$/;
 const saved = () => { try { const v = JSON.parse(Sealed.get(KEY) || '[]'); return Array.isArray(v) ? v.filter(x => HEX64.test(x?.txid || '')) : []; } catch { return []; } };

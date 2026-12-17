@@ -1,10 +1,10 @@
-import * as Sealed from '../core/sealed.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { svgIcon } from '../core/icons.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { OPTIONS, PRESETS, DEFAULT, preset, decode, encode, characterSVG, isPixel, isNonHuman, removeHumanLayers } from '../core/avatar-art.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { rememberRoot, loadMine, saveMine, myAvatarHTML, cleanMonogram, COLORS, SYMBOLS, SYMBOL_NAMES, symbolSVG } from '../core/avatar.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as Sealed from '../core/sealed.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from '../core/vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { svgIcon } from '../core/icons.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { OPTIONS, PRESETS, DEFAULT, preset, decode, encode, characterSVG, isPixel, isNonHuman, removeHumanLayers } from '../core/avatar-art.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { rememberRoot, loadMine, saveMine, myAvatarHTML, cleanMonogram, COLORS, SYMBOLS, SYMBOL_NAMES, symbolSVG } from '../core/avatar.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const NAME_KEY = 'p1w_dm_name_v1';
 let rootCache = '';

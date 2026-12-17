@@ -1,4 +1,4 @@
-import { Sponge, tagIv, decodeAddress, encodeAddress } from './noid-keys.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { Sponge, tagIv, decodeAddress, encodeAddress } from './noid-keys.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const PROGRAM_STEPS = 16, OBJECT_VERSION = 3, CLAIM_CLOSE = 2, RECOVERY_CLOSE = 8;
 const OPENING_BYTES = 8 + 2 + PROGRAM_STEPS * 32 + 16 + 4 * 32 + 8 + 25;

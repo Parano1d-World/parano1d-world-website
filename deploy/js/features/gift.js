@@ -1,22 +1,22 @@
-import * as Sealed from '../core/sealed.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { commerceOn } from '../core/flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { heading, panel, esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { copyText } from '../core/clipboard.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { highlight } from '../core/address-safety.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { isPublicAddress, normalizeAddress, parseNoidAmount, formatMicro } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { qrSvg } from './receive.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { newMaster, masterToHex, hexToMaster, deriveAddress } from '../engine/noid-keys.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { getPrice, lastPrice } from '../core/price.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { amountEntry, noteBox, units, payStrip, bindAvailable } from '../core/amount-entry.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { THEMES, themeOf, themeArt, ribbon, themePicker, bindPicker, USD_AMOUNTS, isEmail, cleanPhone, openEmail, openText, shareSheet } from './gift-themes.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V2 from './giftcard-v2.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { confirmWithPin } from './vault-ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as Sealed from '../core/sealed.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { commerceOn } from '../core/flags.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { heading, panel, esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { apiGet } from '../core/api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { copyText } from '../core/clipboard.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { highlight } from '../core/address-safety.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { isPublicAddress, normalizeAddress, parseNoidAmount, formatMicro } from '../core/validation.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { qrSvg } from './receive.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { newMaster, masterToHex, hexToMaster, deriveAddress } from '../engine/noid-keys.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from '../core/vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { getPrice, lastPrice } from '../core/price.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { amountEntry, noteBox, units, payStrip, bindAvailable } from '../core/amount-entry.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { THEMES, themeOf, themeArt, ribbon, themePicker, bindPicker, USD_AMOUNTS, isEmail, cleanPhone, openEmail, openText, shareSheet } from './gift-themes.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V2 from './giftcard-v2.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { confirmWithPin } from './vault-ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const SITE = 'https://parano1dworld.com', STORE = 'parano1d_world_gift_cards_v1', MAX_CARDS = 50;
-export { DESIGNS } from './gift-themes.js?v=20261122b-v252-cacc9602f-0338806c3f';
+export { DESIGNS } from './gift-themes.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 const plain = micro => formatMicro(micro).replace(/,/g, '').replace(/\.?0+$/, '');
 const enc = v => encodeURIComponent(v).replace(/[!'()*~]/g, ch => '%' + ch.charCodeAt(0).toString(16).toUpperCase());
 const cardParams = c => ['d=' + themeOf(c.design), c.to ? 't=' + enc(c.to) : '', c.from ? 'f=' + enc(c.from) : '', c.message ? 'm=' + enc(c.message) : ''].filter(Boolean).join('&');
@@ -122,7 +122,7 @@ function newCardForm() {
 }
 
 let made = null;
-const forget = () => { if (made) made.hex = null; made = null; };
+const forget = () => { if (made) made.hex = null; made = null; clearInterval(watchTimer); watchTimer = null; };
 
 export const gift = {
   title: 'Gift cards',
@@ -229,58 +229,104 @@ export function cardMessage(c, link, { text = false } = {}) {
     'Parano1d World never asks for your recovery phrase or keys.'].join('\n') };
 }
 
+const blankCard = () => `<div class="gc-card gc-blank" aria-busy="true"><div class="gc-blank-spin" aria-hidden="true"></div><span class="sr-only">Waiting for the card to be loaded</span></div>`;
+const WAIT_LINE = 'Waiting for the NOID to reach the card. The card, and the options to send or print it, appear once it\u2019s loaded.';
+let watchTimer = null;
+const stopWatch = () => { clearInterval(watchTimer); watchTimer = null; };
 function showMade() {
   const box = el('gc-make'); if (!box || !made) return;
-  const c = made, one = c.mode === 'one';
-  setHTML(box, `<div class="gc-made"><div class="eyebrow">STEP 1 OF 3 · SAVE THE BACKUP CODE</div>
-    ${face(c)}
+  stopWatch();
+  const c = made, one = c.mode === 'one', want = BigInt(c.micro);
+  setHTML(box, `<div class="gc-made">
+    <div id="gc-face">${blankCard()}</div><p class="muted small gc-wait" id="gc-wait" role="status">${WAIT_LINE}</p><p class="gc-net" id="gc-diff" hidden></p>
+    <div class="eyebrow">STEP 1 OF 3 · SAVE THE BACKUP CODE</div>
     <div class="txs-card gc-backup"><div class="input-label">BACKUP CLAIM CODE · SHOWN ONLY NOW</div><div class="mono gc-code" id="gc-code">${esc(groupCode(c.hex))}</div>
       <p class="muted small">Write this down or print the backup slip. Until the card is claimed, this code takes the NOID back. It is not saved on this device.${c.n != null ? ' This card was made from your wallet, so you can also take it back under Your cards → Take back.' : ''}</p>
+      <div class="txs-actions"><button class="btn subtle mini" id="gc-backup-print" type="button">Print backup slip</button></div>
       <label class="gc-ack"><input type="checkbox" id="gc-ack"/> I saved the backup code</label></div>
-    <div class="eyebrow">STEP 2 OF 3 · SEND OR PRINT</div>
-    <div class="gc-send">
-      ${one ? `<p class="gc-net" id="gc-one-warn"><b>One-step card.</b> ${esc(MODE_NOTE.one)}</p>` : ''}
-      <div class="gc-lock"${one ? ' hidden' : ''}><div class="input-label">CLAIM CODE · SEND IT SEPARATELY</div><div class="gc-word mono" id="gc-word"></div>
-        <div class="txs-actions"><button class="btn subtle mini" id="gc-newword" type="button">New code</button></div>
-        <p class="muted small">The card link is locked: it only opens with this code. Send the code a <b>different way</b> from the link (for example, the card by email and the code by text, or tell them in person). Someone who sees only one of the two can’t claim the card.</p></div>
+    <div class="gc-lock"${one ? ' hidden' : ''}><div class="input-label">CLAIM CODE · SEND IT SEPARATELY, AFTER THE CARD</div><div class="gc-word mono" id="gc-word"></div>
+      <div class="txs-actions"><button class="btn subtle mini" id="gc-newword" type="button">New code</button></div>
+      <p class="muted small">The card link only opens with this code. Send the code a <b>different way</b> from the link (for example, the card by email and the code by text, or tell them in person).</p></div>
+    ${one ? `<p class="gc-net" id="gc-one-warn"><b>One-step card.</b> ${esc(MODE_NOTE.one)}</p>` : ''}
+    <div class="eyebrow">STEP 2 OF 3 · LOAD THE CARD</div>
+    <div class="txs-card"><div class="input-label">CARD ADDRESS</div><div class="address-display">${highlight(c.address)}</div></div>
+    <div id="gc-fund-box" class="gc-fund-box" data-micro="${esc(c.micro)}"></div>
+    <div class="eyebrow">STEP 3 OF 3 · SEND OR PRINT</div>
+    <div class="gc-send" id="gc-send" hidden>
       <div class="form-stack"><label class="input-label" for="gc-email">THEIR EMAIL (OPTIONAL)</label><input id="gc-email" type="email" inputmode="email" autocomplete="off" placeholder="name@example.com"/>
         <label class="input-label" for="gc-phone">THEIR MOBILE NUMBER (OPTIONAL)</label><input id="gc-phone" type="tel" inputmode="tel" autocomplete="off" placeholder="+1 555 123 4567"/>
         <p class="muted small">Used only to fill in your own email or Messages app. Not saved and not sent to Parano1d World.</p></div>
-      <div class="txs-actions"><button class="btn primary" id="gc-email-go" type="button" disabled>Email the card</button><button class="btn subtle" id="gc-text-go" type="button" disabled>Text the card</button><button class="btn subtle" id="gc-share-go" type="button" disabled>Share…</button><button class="btn subtle" id="gc-print" type="button" disabled>Print card</button></div>
+      <div class="txs-actions"><button class="btn primary" id="gc-email-go" type="button">Email the card</button><button class="btn subtle" id="gc-text-go" type="button">Text the card</button><button class="btn subtle" id="gc-share-go" type="button">Share…</button><button class="btn subtle" id="gc-print" type="button">Print card</button></div>
       <div class="txs-actions" id="gc-wordsend" hidden><button class="btn subtle" id="gc-word-text" type="button">Text the claim code</button><button class="btn subtle" id="gc-word-copy" type="button">Copy the claim code</button></div>
-      <details><summary class="small">More: backup slip, copy links</summary><div class="txs-actions"><button class="btn subtle" id="gc-backup-print" type="button">Print backup slip</button><button class="btn subtle" id="gc-copy-claim" type="button" disabled>Copy card link</button><button class="btn subtle" id="gc-copy-card" type="button">Copy card link (balance only)</button></div></details>
-      <p class="muted small" id="gc-copied" role="status"></p></div>
-    <div class="eyebrow">STEP 3 OF 3 · FUND THE CARD</div>
-    <div class="txs-card"><div class="input-label">CARD ADDRESS</div><div class="address-display">${highlight(c.address)}</div></div>
-    <div class="txs-actions"><a class="btn primary" id="gc-fund" href="#Send?to=${encodeURIComponent(c.address)}&amount=${encodeURIComponent(plain(BigInt(c.micro)))}&gift=1" aria-disabled="true">Fund ${esc(plain(BigInt(c.micro)))} NOID</a></div>
-    <p class="muted small">Send or print first: this page forgets the card’s key when you leave to fund it. Your backup code still works.</p>
+      <details><summary class="small">More: copy links</summary><div class="txs-actions"><button class="btn subtle" id="gc-copy-claim" type="button">Copy card link</button><button class="btn subtle" id="gc-copy-card" type="button">Copy card link (balance only)</button></div></details></div>
+    <p class="muted small" id="gc-send-wait">${WAIT_LINE}</p>
+    <p class="muted small" id="gc-copied" role="status"></p>
+    <p class="muted small">Stay on this page until you've sent or printed the card: it forgets the card's key when you leave. Your backup code still works.</p>
     <button class="btn subtle" id="gc-another" type="button">Make another card</button></div>`);
-  const ack = el('gc-ack'), fund = el('gc-fund'), say = t => { const n = el('gc-copied'); if (n) n.textContent = t; };
-  let code = V2.newCode(), sealed = { code: null, link: null };
+  const ack = el('gc-ack'), say = t => { const n = el('gc-copied'); if (n) n.textContent = t; };
+  let code = V2.newCode(), sealed = { code: null, link: null }, loaded = null;
   const drawWord = () => { el('gc-word').textContent = code; };
-  const gate = () => { const on = ack.checked; ['gc-print', 'gc-copy-claim', 'gc-email-go', 'gc-text-go', 'gc-share-go'].forEach(id => { el(id).disabled = !on; }); fund.setAttribute('aria-disabled', String(!on)); };
   const link = async () => {
     if (!c.hex) throw new Error('This page no longer has the card\u2019s key. Use your backup code on the Claim page.');
     if (one) return oneStepLink(c.hex, c);
     if (sealed.code !== code) { say('Locking the card (a few seconds)…'); sealed = { code, link: await sealCard(c.hex, code, c) }; }
     return sealed.link;
   };
-  const after = () => { if (one) { say('Sent. No code needed for this card: they can claim it as soon as you fund it.'); return; } el('gc-wordsend').hidden = false; say('Now send the claim code a different way: Text the claim code, or tell them in person.'); };
+  const needLoaded = () => { if (!loaded) throw new Error('The card isn\u2019t loaded yet.'); if (!ack.checked) throw new Error('Tick “I saved the backup code” first.'); };
+  const after = () => { if (one) { say('Sent. No code needed for this card: they can claim it now.'); return; } el('gc-wordsend').hidden = false; say('Now send the claim code a different way: Text the claim code, or tell them in person.'); };
   const busy = async (btn, f) => { const t = btn.textContent; btn.disabled = true; try { await f(); } catch (x) { say(x.message); } finally { btn.disabled = false; btn.textContent = t; } };
   el('gc-newword').onclick = () => { code = V2.newCode(); drawWord(); el('gc-wordsend').hidden = true; say('New claim code. Send the card again: an earlier link won\u2019t open with this code.'); };
-  el('gc-email-go').onclick = () => busy(el('gc-email-go'), async () => { const em = el('gc-email').value.trim(); if (em && !isEmail(em)) throw new Error('Check the email address.'); const m = cardMessage(c, await link()); openEmail(em, m.subject, m.body); after(); });
-  el('gc-text-go').onclick = () => busy(el('gc-text-go'), async () => { const ph = el('gc-phone').value.trim(); if (ph && !cleanPhone(ph)) throw new Error('Check the mobile number (digits, with the country code if outside the US).'); const m = cardMessage(c, await link(), { text: true }); openText(ph, m.body); after(); });
-  el('gc-share-go').onclick = () => busy(el('gc-share-go'), async () => { const m = cardMessage(c, await link(), { text: true }); if (await shareSheet(m.subject, m.body)) after(); else { await copyText(m.body); say('This browser has no share menu, so the message was copied. Paste it into any app.'); el('gc-wordsend').hidden = one; } });
+  el('gc-email-go').onclick = () => busy(el('gc-email-go'), async () => { needLoaded(); const em = el('gc-email').value.trim(); if (em && !isEmail(em)) throw new Error('Check the email address.'); const m = cardMessage(c, await link()); openEmail(em, m.subject, m.body); after(); });
+  el('gc-text-go').onclick = () => busy(el('gc-text-go'), async () => { needLoaded(); const ph = el('gc-phone').value.trim(); if (ph && !cleanPhone(ph)) throw new Error('Check the mobile number (digits, with the country code if outside the US).'); const m = cardMessage(c, await link(), { text: true }); openText(ph, m.body); after(); });
+  el('gc-share-go').onclick = () => busy(el('gc-share-go'), async () => { needLoaded(); const m = cardMessage(c, await link(), { text: true }); if (await shareSheet(m.subject, m.body)) after(); else { await copyText(m.body); say('This browser has no share menu, so the message was copied. Paste it into any app.'); el('gc-wordsend').hidden = one; } });
   el('gc-word-text').onclick = () => { const ph = el('gc-phone').value.trim(); openText(ph, `The claim code for your Parano1d gift card${c.from ? ' from ' + c.from : ''}: ${code}`); };
   el('gc-word-copy').onclick = () => copyText(code).then(() => say('Claim code copied. Send it a different way from the card.'), () => say('Copy blocked by this browser.'));
-  ack.onchange = gate; gate(); drawWord();
-  fund.onclick = e => { if (!ack.checked) { e.preventDefault(); say('Tick “I saved the backup code” first.'); } else forget(); };
-  el('gc-print').onclick = () => busy(el('gc-print'), async () => printSheet(c, 'card', { link: await link(), code: one ? null : code }));
+  el('gc-print').onclick = () => busy(el('gc-print'), async () => { needLoaded(); printSheet(c, 'card', { link: await link(), code: one ? null : code }); });
   el('gc-backup-print').onclick = () => printSheet(c, 'backup');
-  el('gc-copy-claim').onclick = () => busy(el('gc-copy-claim'), async () => { await copyText(await link()); if (one) { say('Card link copied. No code needed: treat it like cash.'); return; } el('gc-wordsend').hidden = false; say('Card link copied. Send the claim code separately.'); });
+  el('gc-copy-claim').onclick = () => busy(el('gc-copy-claim'), async () => { needLoaded(); await copyText(await link()); if (one) { say('Card link copied. No code needed: treat it like cash.'); return; } el('gc-wordsend').hidden = false; say('Card link copied. Send the claim code separately.'); });
   el('gc-copy-card').onclick = async () => { try { await copyText(balanceLinkFor(c.address)); say('Card link copied. It only shows the balance.'); } catch { say('Copy blocked by this browser.'); } };
-  el('gc-another').onclick = () => { forget(); setHTML(el('gc-make'), newCardForm()); bindForm(); drawList(); };
+  el('gc-another').onclick = () => { stopWatch(); forget(); setHTML(el('gc-make'), newCardForm()); bindForm(); drawList(); };
+  drawWord(); drawFund(c, say);
+  const check = async () => {
+    if (!el('gc-face') || made !== c) return stopWatch();
+    let h = null; try { h = await apiGet('/api/explorer/address?id=' + c.address, { timeoutMs: 10000 }); } catch {}
+    if (!el('gc-face') || made !== c) return stopWatch();
+    const st = cardState(h, Boolean(c.everFunded));
+    if (st.s !== 'funded') { if (loaded) return; const w = el('gc-wait'); if (w) w.textContent = st.s === 'unknown' ? 'Our node isn\u2019t answering right now, so the card can\u2019t be checked yet. It keeps trying every 10 seconds.' : st.s === 'claimed' ? 'This card has already been claimed: it holds no NOID.' : WAIT_LINE; return; }
+    if (loaded === st.micro) return; loaded = st.micro;
+    c.micro = String(st.micro); if (st.micro !== want) c.usdCents = null;
+    patchCard(c.address, { micro: c.micro, usdCents: c.usdCents, everFunded: true }); c.everFunded = true;
+    setHTML(el('gc-face'), face(c)); el('gc-wait').hidden = true; el('gc-send-wait').hidden = true; el('gc-send').hidden = false;
+    const d = el('gc-diff'); d.hidden = st.micro === want;
+    if (st.micro !== want) d.textContent = `The card holds ${plain(st.micro)} NOID, not the ${plain(want)} NOID you chose${st.micro < want ? '' : ' (more was sent)'}. The card, the messages and the printout show what it holds.`;
+    const fb = el('gc-fund-box'); if (fb) setHTML(fb, `<p class="gc-ok">✓ Loaded: ${esc(plain(st.micro))} NOID on the card, checked by our node.</p>`);
+    drawList();
+  };
+  check(); watchTimer = setInterval(check, 10000);
   drawList();
+}
+async function drawFund(c, say) {
+  const box = el('gc-fund-box'); if (!box) return;
+  const amt = plain(BigInt(c.micro)), w = await giverWallet(), owner = w?.addresses?.[0]?.address || null;
+  const qr = (() => { try { return qrSvg(`paramo1d://pay?to=${encodeURIComponent(c.address)}&amount=${encodeURIComponent(formatMicro(BigInt(c.micro)).replace(/,/g, ''))}`); } catch { return ''; } })();
+  setHTML(box, `${owner ? `<div class="txs-actions"><button class="btn primary" id="gc-fund" type="button">Load ${esc(amt)} NOID from ${esc(w.nickname || 'your wallet')}</button></div>
+      <p class="muted small">Sends exactly ${esc(amt)} NOID to the card, with the usual review and your PIN. The amount can't be changed here.</p>` : `<p class="muted small"><a href="#Wallet">Unlock your wallet</a> to load the card from here, or load it from another wallet:</p>`}
+    <details${owner ? '' : ' open'}><summary class="small">Load from another wallet (Parano1d app)</summary><div class="gc-qr gc-qr-s">${qr}</div><p class="muted small">Scan with the Parano1d app: it fills in the card address and ${esc(amt)} NOID. The card shows exactly what arrives.</p></details>`);
+  const b = el('gc-fund'); if (!b) return;
+  b.onclick = async () => {
+    if (!el('gc-ack').checked) { say('Tick “I saved the backup code” first.'); return; }
+    const { planNoid, authorizeAndSubmit } = await import('./wallet-send.js?v=20261122b-v252-c9951b958-05b0ba3e2c'), { reviewPayment } = await import('./payment-review.js?v=20261122b-v252-c9951b958-05b0ba3e2c'), { approvalOk, reviewDigest } = await import('../core/payment-approval.js?v=20261122b-v252-c9951b958-05b0ba3e2c');
+    const t = b.textContent; b.disabled = true; b.textContent = 'Preparing…';
+    try {
+      const units = BigInt(c.micro), plan = await planNoid(owner, c.address, units);
+      if (plan.maxAdjusted || (plan.units != null && BigInt(plan.units) !== units)) throw new Error('This wallet can\u2019t send exactly ' + amt + ' NOID plus the fee. Nothing was sent.');
+      const amount = formatMicro(units), rFee = formatMicro(plan.fee) + ' NOID', rTotal = formatMicro(plan.total) + ' NOID';
+      const ok = await reviewPayment({ title: 'Load gift card', to: c.address, amount, fee: rFee, total: rTotal, extra: [['Gift card', `Exactly ${amt} NOID${c.to ? ' · for ' + c.to : ''}`], ['From', `${w.nickname} · ${owner.slice(0, 6)}…${owner.slice(-4)}`]], action: 'Sign & load' });
+      if (!approvalOk(ok, { to: c.address, amount, digest: await reviewDigest({ to: c.address, amount, fee: rFee, total: rTotal }) })) return;
+      const r = await authorizeAndSubmit({ walletId: w.id, owner, to: c.address, units, plan, note: 'Gift card', home: false });
+      if (r?.ok) { b.hidden = true; say('Sent to the card. It appears here as soon as our node sees it (usually within a minute).'); }
+    } catch (x) { say(x.message); } finally { b.disabled = false; b.textContent = t; }
+  };
 }
 
 function printSheet(c, kind, { link = null, code = null } = {}) {
@@ -375,7 +421,7 @@ export const claim = {
       <p class="muted small">Merch gift cards are dollar credit for the Parano1d merch shop. Spend one by entering its code at checkout. <a href="#Shop/gift">Buy a merch gift card</a></p></details>`, 'feature-panel') : ''}`,
   async attach(ctx) {
     const mb = el('mb-form'); if (mb) mb.onsubmit = async e => { e.preventDefault(); const out = el('mb-out'); out.textContent = 'Checking…';
-      try { const { creditBalance } = await import('./shop.js?v=20261122b-v252-cacc9602f-0338806c3f'); const j = await creditBalance(el('mb-code').value); const d = c => '$' + (Number(c) / 100).toFixed(2); out.textContent = `${d(j.balanceCents)} left of ${d(j.issuedCents)}`; } catch (x) { out.textContent = x.message; } };
+      try { const { creditBalance } = await import('./shop.js?v=20261122b-v252-c9951b958-05b0ba3e2c'); const j = await creditBalance(el('mb-code').value); const d = c => '$' + (Number(c) / 100).toFixed(2); out.textContent = `${d(j.balanceCents)} left of ${d(j.issuedCents)}`; } catch (x) { out.textContent = x.message; } };
     const q = new URLSearchParams(ctx.query || ''); const k = parseClaim(q.get('k') || '') || (q.get('a') ? null : claimKey);
     if (q.get('k') || q.get('c')) claimQuery = ctx.query || '';
     if (q.get('k') || q.get('c')) {
@@ -433,14 +479,16 @@ function unlock(box) {
 }
 
 async function balanceOnly(box, a) {
-  setHTML(box, panel(`<div class="eyebrow">GIFT CARD BALANCE</div><div class="txs-card"><div class="input-label">CARD ADDRESS</div><div class="address-display">${highlight(a)}</div></div><p class="gc-big" id="cl-bal">Checking with our node…</p><p class="muted small">This link shows the balance only. To claim, use the claim QR or code inside the card.</p>`, 'feature-panel'));
+  setHTML(box, panel(`<div class="eyebrow">GIFT CARD BALANCE</div><div id="cl-face">${blankCard()}</div><div class="txs-card"><div class="input-label">CARD ADDRESS</div><div class="address-display">${highlight(a)}</div></div><p class="gc-big" id="cl-bal">Checking with our node…</p><p class="muted small">This link shows the balance only. To claim, use the claim QR or code inside the card.</p>`, 'feature-panel'));
   let h = null; try { h = await apiGet('/api/explorer/address?id=' + a); } catch {}
-  const n = el('cl-bal'); if (n) n.textContent = cardState(h, true).text;
+  const n = el('cl-bal'); if (!n) return; const st = cardState(h, true);
+  if (st.s === 'funded') { setHTML(el('cl-face'), face({ design: 'shield', micro: String(st.micro), address: a })); n.textContent = st.text; }
+  else { setHTML(el('cl-face'), ''); n.textContent = st.s === 'unknown' ? st.text : 'No NOID on this card'; }
 }
 
 async function review(box, k) {
   let address; try { const m = hexToMaster(k); try { address = deriveAddress(m, 0); } finally { m.fill(0); } } catch { setHTML(box, panel('<h2>This claim code is not valid</h2>', 'feature-panel')); return; }
-  setHTML(box, panel(`${claimCard ? face({ ...claimCard, address }, { amount: false }) : ''}<div class="txs"><div class="txs-head"><span class="txs-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-2-3-6-3-6-.5S12 7 12 7s6-2.5 6-.5S14 4 12 7"/></svg></span><div class="txs-title"><div class="eyebrow">${claimTake ? 'TAKE BACK' : 'GIFT CARD'}</div><h2 id="cl-amt">Checking with our node…</h2></div></div>
+  setHTML(box, panel(`<div id="cl-face">${blankCard()}</div><div class="txs"><div class="txs-head"><span class="txs-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 10h16v10H4zM3 7h18v3H3zM12 7v13M12 7c-2-3-6-3-6-.5S12 7 12 7s6-2.5 6-.5S14 4 12 7"/></svg></span><div class="txs-title"><div class="eyebrow">${claimTake ? 'TAKE BACK' : 'GIFT CARD'}</div><h2 id="cl-amt">Checking with our node…</h2></div></div>
     <div class="txs-card"><div class="input-label">CARD ADDRESS</div><div class="address-display">${highlight(address)}</div></div>
     ${claimTake ? '<p class="muted small">Taking back your own card: its NOID, minus the network fee, returns to the wallet you choose. If the recipient claims it first, it will be empty.</p>' : openInApp()}${claimV1 && !claimTake ? '<p class="gc-net">One-step card: no code needed. Anyone with this link can claim it, so claim it now.</p>' : ''}<div id="cl-to-box" class="form-stack"></div><p class="error" id="cl-error" role="alert"></p>
     <div class="txs-actions"><button class="btn primary" id="cl-go" type="button" disabled>${claimTake ? 'Take back into my wallet' : 'Claim into my wallet'}</button><button class="btn subtle" id="cl-other" type="button">${claimTake ? 'Cancel' : 'Use a different code'}</button></div>
@@ -448,7 +496,8 @@ async function review(box, k) {
   el('cl-other').onclick = () => { if (claimTake) { claimKey = null; claimTake = false; location.hash = '#Gift'; return; } claimKey = null; claimCard = null; claimLocked = null; claimV1 = false; claimQuery = ''; claim.attach({ query: '' }); };
   let h = null; try { h = await apiGet('/api/explorer/address?id=' + address); } catch {}
   if (!el('cl-amt')) return;
-  const st = cardState(h, true); el('cl-amt').textContent = st.s === 'funded' ? `${formatMicro(st.micro)} NOID to claim` : st.text;
+  const st = cardState(h, true); el('cl-amt').textContent = st.s === 'funded' ? `${formatMicro(st.micro)} NOID to claim` : st.s === 'unknown' ? st.text : 'No NOID on this card';
+  setHTML(el('cl-face'), st.s === 'funded' ? face({ ...(claimCard || { design: 'shield' }), address, micro: String(st.micro) }) : '');
   if (st.s !== 'funded') { if (st.s === 'unknown') el('cl-error').textContent = 'Our node isn’t answering, so the balance can’t be checked. Try again in a minute; nothing was moved.'; return; }
   const mine = []; try { for (const w of await V.wallets()) if (w.addresses[0].address !== address) mine.push({ address: w.addresses[0].address, label: w.nickname }); } catch {}
   setHTML(el('cl-to-box'), `<label class="input-label" for="cl-to">CLAIM INTO</label>${mine.length ? `<select id="cl-to">${mine.map(x => `<option value="${esc(x.address)}">${esc(x.label)} · ${esc(x.address.slice(0, 8))}…${esc(x.address.slice(-5))}</option>`).join('')}<option value="">Another address…</option></select>` : ''}
@@ -461,7 +510,7 @@ async function review(box, k) {
     if (to === address) { el('cl-error').textContent = 'That is the card itself. Choose your own wallet.'; return; }
     if (!claimKey) { el('cl-error').textContent = 'Open the claim link again.'; return; }
     go.disabled = true;
-    try { const { sweepWithKey } = await import('./wallet-send.js?v=20261122b-v252-cacc9602f-0338806c3f'); const r = await sweepWithKey({ masterHex: claimKey, owner: address, to, label: claimTake ? 'Gift card take back' : 'Gift card claim' }); if (r && r.ok) claimKey = null; }
+    try { const { sweepWithKey } = await import('./wallet-send.js?v=20261122b-v252-c9951b958-05b0ba3e2c'); const r = await sweepWithKey({ masterHex: claimKey, owner: address, to, label: claimTake ? 'Gift card take back' : 'Gift card claim' }); if (r && r.ok) claimKey = null; }
     catch (x) { el('cl-error') && (el('cl-error').textContent = x.message); }
     finally { if (el('cl-go')) el('cl-go').disabled = false; }
   };

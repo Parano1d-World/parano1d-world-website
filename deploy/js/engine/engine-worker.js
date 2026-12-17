@@ -1,4 +1,4 @@
-import init, { engine_call } from './p1w-engine.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import init, { engine_call } from './p1w-engine.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 const ready = init();
 self.onmessage = async e => {
   const { id, request } = e.data || {};

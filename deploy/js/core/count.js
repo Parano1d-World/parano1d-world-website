@@ -1,4 +1,4 @@
-import { IS_DESKTOP_APP } from './flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { IS_DESKTOP_APP } from './flags.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 const KEY = 'p1w_counted_v1';
 export const DOWNLOAD_NAME = Object.freeze({ 'Parano1d-World-Wallet-Windows.zip': 'dl-win', 'Parano1d-World-Wallet-Mac-AppleSilicon.dmg': 'dl-mac-arm',
   'Parano1d-World-Wallet-Mac-Intel.dmg': 'dl-mac-intel', 'parano1d-world-extension.zip': 'dl-ext', 'Parano1d-World-Wallet-Linux.deb': 'dl-linux', 'parano1d-world-rig-kit.zip': 'dl-rigkit' });

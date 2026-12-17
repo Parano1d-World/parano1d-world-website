@@ -1,14 +1,14 @@
-import { copyText } from '../core/clipboard.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { amountEntry, noteBox, units } from '../core/amount-entry.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { heading, panel, esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { getPrice, lastPrice } from '../core/price.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { highlight } from '../core/address-safety.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { isPublicAddress, normalizeAddress, parseNoidAmount, formatMicro } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { qrSvg } from './receive.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { listAccounts } from '../core/accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { copyText } from '../core/clipboard.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { amountEntry, noteBox, units } from '../core/amount-entry.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { heading, panel, esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { apiGet } from '../core/api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { getPrice, lastPrice } from '../core/price.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { highlight } from '../core/address-safety.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { isPublicAddress, normalizeAddress, parseNoidAmount, formatMicro } from '../core/validation.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { qrSvg } from './receive.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from '../core/vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { listAccounts } from '../core/accounts.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const QUOTE_MS = 10 * 60_000, SITE = 'https://parano1dworld.com';
 const plain = micro => formatMicro(micro).replace(/,/g, '');

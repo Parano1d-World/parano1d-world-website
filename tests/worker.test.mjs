@@ -165,7 +165,7 @@ test('gift card links: /gift/<design> previews the design only, hands the fragme
   const comps = j.applinks.details[0].components;
   assert.ok(comps.some(c => c['/'] === '/gift/*') && comps.some(c => c['/'] === '/' && c['#'] === 'Claim*') && comps.some(c => c['/'] === '/mining/pair/*'));
 });
-test('rig routing: registered rigs get their own tunnel; register needs authorization; pairing is rate limited', async () => {
+test('rig routing: registered rigs get their own tunnel; register needs the admin key; pairing is rate limited', async () => {
   const kv = new Map(), RIGS = { get: async k => kv.get(k) ?? null, put: async (k, v) => { kv.set(k, v); } };
   const env = { GATEWAY_URL: 'https://node.example.com', GATEWAY_KEY: 'g'.repeat(64), RIGS };
   const reg = (auth, body) => mod.handleApi(new Request('https://parano1dworld.com/api/rig/register', { method: 'POST', headers: { authorization: auth, 'content-type': 'application/json' }, body: JSON.stringify(body) }), env);
@@ -337,4 +337,32 @@ test('no outside translator (owner, 30 Nov): the old translation relay is gone',
   const r = await mod.handleApi(new Request('https://parano1dworld.com/api/chat/translate?to=en&q=hola'), {}, async () => { called = true; return new Response('{}'); });
   assert.equal(r.status, 410); assert.equal(called, false, 'nothing is sent anywhere');
   assert.equal(typeof mod.translateApi, 'undefined');
+});
+test('go.parano1dworld.com: AASA for the official app only, /walletlink only, no redirect; the get-the-app page; everything else goes home', async () => {
+  const pages = { '/go-walletlink': '<!doctype html><title>Open the app</title>', '/style.css': 'body{}' };
+  const ASSETS = { fetch: async req => { const p = new URL(req.url).pathname; if (p === '/app-links/ids.json') return new Response(JSON.stringify({ ...IDS, apple: [...IDS.apple, 'TEAMID1234.com.example.wallet.internal'], appleWalletLink: [...(IDS.appleWalletLink || []), 'TEAMID1234.com.example.wallet.internal'] }));
+    return pages[p] ? new Response(pages[p], { status: 200, headers: { 'content-type': p.endsWith('.css') ? 'text/css' : 'text/html' } }) : new Response('nope', { status: 404 }); } };
+  const a = await mod.default.fetch(new Request('https://go.parano1dworld.com/.well-known/apple-app-site-association'), { ASSETS });
+  assert.equal(a.status, 200); assert.equal(a.headers.get('content-type'), 'application/json'); assert.equal(a.headers.get('location'), null);
+  const j = await a.json(), ids = j.applinks.details.flatMap(d => d.appIDs), comps = j.applinks.details.flatMap(d => d.components.map(c => c['/']));
+  assert.deepEqual(ids, (IDS.appleWalletLink || []).filter(x => !x.endsWith('.internal')), 'official app only, never the internal ID');
+  assert.deepEqual(comps, ['/walletlink', '/walletlink/*'], 'nothing but Wallet Link on this host');
+  const al = await mod.default.fetch(new Request('https://go.parano1dworld.com/.well-known/assetlinks.json'), { ASSETS });
+  assert.ok(al.status === 200 || al.status === 404);
+  const page = await mod.default.fetch(new Request('https://go.parano1dworld.com/walletlink'), { ASSETS });
+  assert.equal(page.status, 200); assert.match(await page.text(), /Open the app/); assert.equal(page.headers.get('cache-control'), 'no-store'); assert.equal(page.headers.get('x-frame-options'), 'DENY');
+  const css = await mod.default.fetch(new Request('https://go.parano1dworld.com/style.css?v=1'), { ASSETS }); assert.equal(css.status, 200);
+  for (const p of ['/', '/index.html', '/api/explorer/price', '/connect.html', '/.well-known/security.txt']) {
+    const r = await mod.default.fetch(new Request('https://go.parano1dworld.com' + p), { ASSETS });
+    assert.equal(r.status, 302, p); assert.equal(r.headers.get('location'), 'https://parano1dworld.com/');
+  }
+});
+test('only the wallet page may be framed (one-tap on phones); every other page and the API stay unframeable; the SDK is rechecked every 5 minutes', async () => {
+  const ASSETS = { fetch: async () => new Response('<!doctype html>', { status: 200, headers: { 'content-type': 'text/html' } }) };
+  for (const p of ['/connect.html', '/connect']) { const r = await mod.default.fetch(new Request('https://parano1dworld.com' + p), { ASSETS });
+    assert.match(r.headers.get('content-security-policy'), /frame-ancestors \*/); assert.equal(r.headers.get('x-frame-options'), null); assert.equal(r.headers.get('cross-origin-opener-policy'), 'unsafe-none'); }
+  for (const p of ['/', '/index.html', '/walletlink.html', '/developers.html']) { const r = await mod.default.fetch(new Request('https://parano1dworld.com' + p), { ASSETS });
+    assert.match(r.headers.get('content-security-policy'), /frame-ancestors 'none'/, p); assert.equal(r.headers.get('x-frame-options'), 'DENY', p); }
+  const sdk = await mod.default.fetch(new Request('https://parano1dworld.com/sdk/parano1d-connect.js'), { ASSETS });
+  assert.equal(sdk.headers.get('cache-control'), 'public, max-age=300, must-revalidate'); assert.equal(sdk.headers.get('cross-origin-resource-policy'), 'cross-origin');
 });

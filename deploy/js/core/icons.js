@@ -55,5 +55,18 @@ const P = {
   Paranoid: '<path d="M12 3 5 6v5.5c0 4.6 3 8.3 7 9.5 4-1.2 7-4.9 7-9.5V6z"/><circle cx="12" cy="11" r="2.2"/><path d="M12 13.2v3"/>',
 };
 P.Markets = P.Swap;
+P.Learn = '<path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 21H20v-3"/>';
+P.About = '<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5"/><path d="M12 8h.01"/>';
+P.Downloads = '<path d="M12 4v11"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 19.5h14"/>';
+P.Film = '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>';
+P.Roadmap = '<path d="M5 21V4"/><path d="M5 4h12l-2.5 3.5L17 11H5"/>';
+P.Person = '<circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c.8-4 3.6-6.2 7.2-6.2s6.4 2.2 7.2 6.2"/>';
+P.Laptop = '<rect x="5" y="5.5" width="14" height="9.5" rx="1.2"/><path d="M2.8 18.5h18.4l-1.2-3.5H4z"/>';
+P.Phone = '<rect x="7" y="3" width="10" height="18" rx="2.2"/><path d="M11 17.6h2"/>';
+P.Globe = '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17"/><path d="M12 3.5c2.4 2.4 3.6 5.2 3.6 8.5s-1.2 6.1-3.6 8.5c-2.4-2.4-3.6-5.2-3.6-8.5s1.2-6.1 3.6-8.5z"/>';
+P.Business = '<path d="M4 20.5V6.5l7-3v17"/><path d="M11 9.5h9v11"/><path d="M2.5 20.5h19"/><path d="M7 9h1M7 12.5h1M7 16h1M14.5 13h1.5M14.5 16.5h1.5"/>';
+P.Staking = '<rect x="5" y="10.5" width="14" height="9.5" rx="2.2"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/><path d="M12 13.8v2.4"/>';
+P.Social = '<path d="M4 6.5h11v7.5H8.5L5 17v-3H4z"/><path d="M15 9.5h5v7.5h-1v3l-3.5-3H10.5v-2"/>';
+P.Grip = '<path d="M5 8h14M5 12h14M5 16h14"/>';
 export const svgIcon = key => P[key] ? `<svg class="ui-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[key]}</svg>` : '';
 export const ICON_KEYS = Object.freeze(Object.keys(P));

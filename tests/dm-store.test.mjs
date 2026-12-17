@@ -1,4 +1,4 @@
-// Private chat audit fixes (176/177, R1–R5; plans/website-audit-fixes.md §5): the inbound gate, message requests,
+// Private chat audit fixes (176/177, R1–R5): the inbound gate, message requests,
 // storage that never jams, and fail-closed payment approvals.
 import test from 'node:test'; import assert from 'node:assert/strict';
 import * as P from '../deploy/js/core/private-chat.js';

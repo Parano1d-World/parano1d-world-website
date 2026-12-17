@@ -1,12 +1,12 @@
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { heading, panel, esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { copyText } from '../core/clipboard.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { highlight } from '../core/address-safety.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { formatMicro } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { qrSvg } from './receive.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { payLinkFor } from './charge.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { THEMES, themeOf, themeArt, ribbon, themePicker, bindPicker, USD_AMOUNTS, isEmail, cleanPhone, openEmail, openText, shareSheet } from './gift-themes.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { heading, panel, esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { apiGet } from '../core/api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { copyText } from '../core/clipboard.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { highlight } from '../core/address-safety.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { formatMicro } from '../core/validation.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { qrSvg } from './receive.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { payLinkFor } from './charge.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { THEMES, themeOf, themeArt, ribbon, themePicker, bindPicker, USD_AMOUNTS, isEmail, cleanPhone, openEmail, openText, shareSheet } from './gift-themes.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const CART = 'parano1d_world_cart_v1', ORDERS = 'parano1d_world_orders_v1';
 const usd = c => '$' + (Number(c) / 100).toFixed(2);

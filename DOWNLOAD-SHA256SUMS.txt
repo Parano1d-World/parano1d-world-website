@@ -1,15 +1,18 @@
 # SHA-256 of every download on https://parano1dworld.com/downloads/ (version 2.5.3).
-# Desktop Wallet build 5d133d5aafc936e8.
+# Desktop Wallet build c19143913fdc2a65.
 # Compare with: certutil -hashfile <file> SHA256 (Windows) or shasum -a 256 <file> (Mac/Linux).
 
-d1176d4e38c53f5ff5c5017ba09e6f88b97a9f0e892028a1c5f5e67bed26797f  downloads/parano1d-world-rig-kit.zip
-0dd2a7e44cba651dce846b9d43a662aefb6f0369f131a159299f5db762a1bded  downloads/parano1d-world-extension.zip
-91f74ea5e5e05a8a51334dc849908fdee20b9a23cdc97731a9fa4302d90757b4  downloads/desktop/Parano1d-World-Wallet-Windows.zip
-4d8a562c19011e6405bd79601311d2b480b4c6e607fdb49adc0c93f80b8b6ace  downloads/desktop/Parano1d-World-Wallet-Linux.deb
-81746de61df92f5c473717f65d9d8292a650a35c64b180e0d37b4680ca9a663e  downloads/desktop/install.sh
-393155a2e46b077ac1631ff22c6205b34a3903bcb864deab718b6708a6a61e62  downloads/desktop/app.asar
+f2f1ea8930682d0622bb1dde3a264cbb4b02ab6ed09437569eb8544f64bad187  downloads/parano1d-world-rig-kit.zip
+8569a7163d3ccf241eff77abc00f505cf0e06be8508b9711a134bae625a6fdd0  downloads/parano1d-world-extension.zip
+e6857d972358d2a10b62e2dfa863d0d92b03cb6f95e9c0cc7b8e60420eef04dd  downloads/desktop/Parano1d-World-Wallet-Setup.exe
+f1ed244e1b62aa56d6eaa965eab5c70a4596113a02d91a6cf6a54cf6eaaea6a0  downloads/desktop/Parano1d-World-Wallet-Windows.zip
+237f9f94d3b34ff61bfed80d4347cb161b82df78b1c8ebe5fa14ba928ded19f7  downloads/desktop/Parano1d-World-Wallet-Linux.deb
+7bca5d385d861c96743a44b893a684a3528e224ee21616527ed2824d3969b39a  downloads/desktop/install.sh
+8ea47b5a49bebdc86f4feb6978d574e2e053f248306ae95f002ac235d47e75cc  downloads/desktop/app.asar
 660a9c525917239513ae4075099c3707af89841c388f85e6c9beb75c713373c1  downloads/desktop/icon.png
 840a7a1a1d1bacb5b37c3e8891e85a9654aa490805a3e7d78f6b230f38ff6253  downloads/desktop/icon.icns
+90cff05e50812857beaef104d851afee058b9551e7b92cb91a43db7d6da24b5a  downloads/desktop/Parano1d-World-Wallet-Mac-AppleSilicon.dmg
+cf32408a130261b2a0fbbcfa0005cfbe9c9074709674ec48d1981b3aba0d21c7  downloads/desktop/Parano1d-World-Wallet-Mac-Intel.dmg
 432e96327e9fd3ece067202e9202a2d07ca010220d991e5c1baec1fd4368c8e2  downloads/desktop/verifier/linux-x64/paramo1d
 5b3ecefa3c99358c9e99c0db9cc87c716751a886c5860868ce07f6280be16595  downloads/desktop/verifier/mac-x64/paramo1d
 228d741051de0d3fb2e29d813f8b838399761065517610ee6a03df145153d767  downloads/desktop/verifier/mac-arm64/paramo1d

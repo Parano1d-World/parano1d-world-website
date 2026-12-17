@@ -1,20 +1,34 @@
-import { unavailable, modal, closeModal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { isPublicAddress, normalizeAddress, looksLikeSecret, parseNoidAmount, formatMicro } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { reviewPayment, reviewDigest, approvalOk } from './payment-review.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { planNative, authorizeAndSubmit } from './wallet-send.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { isParanoid } from '../core/theme.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { heading, panel, esc, el, ext } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { normalizeBalance } from '../data/chain-reader.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { localVerifyOn, verifyHoldingsLocally, holdingsAgree, NOT_VERIFIED_HERE } from '../core/local-verifier.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { KEYS, load, save } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { editAddress, maskAddr } from './shared.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { requestConsent, hasConsent } from './consent.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { cachedHoldings, refreshHoldings, tokensOf, collectionsOf, listedOf, inventoryLine, artworkOn, setArtwork } from '../core/holdings.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { art, nameSpan, gridChoice, nftList, collectionRow, paint, shortId, forSaleSection } from './asset-views.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { unavailable, modal, closeModal } from '../core/ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from '../core/vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { isPublicAddress, normalizeAddress, looksLikeSecret, parseNoidAmount, formatMicro } from '../core/validation.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { reviewPayment, reviewDigest, approvalOk } from './payment-review.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { planNative, authorizeAndSubmit } from './wallet-send.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { isParanoid } from '../core/theme.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { heading, panel, esc, el, ext } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { apiGet } from '../core/api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { normalizeBalance } from '../data/chain-reader.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { localVerifyOn, verifyHoldingsLocally, holdingsAgree, NOT_VERIFIED_HERE } from '../core/local-verifier.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { KEYS, load, save } from '../core/store.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { editAddress, maskAddr } from './shared.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { requestConsent, hasConsent } from './consent.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { cachedHoldings, refreshHoldings, tokensOf, collectionsOf, listedOf, inventoryLine, artworkOn, setArtwork } from '../core/holdings.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { art, nameSpan, gridChoice, nftList, collectionRow, paint, shortId, forSaleSection } from './asset-views.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { noidChanges, tokenChanges, tokenSpark, noidSpark } from '../core/portfolio.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { sparkSvg } from '../core/pf-chart.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+
+const CHG = ['1H', '24H', '7D', '30D', '1Y'];
+const chips = key => `<div class="ga-chips" data-chg="${esc(key)}">${CHG.map(p => `<span class="ga-c" data-p="${p}"><em>${p}</em><i>…</i></span>`).join('')}</div>`;
+async function fillChanges(box) {
+  const sel = prefs().chgPeriod || '24H';
+  box.querySelectorAll('[data-chg]').forEach(async row => {
+    const key = row.dataset.chg, ch = key === 'noid' ? await noidChanges(CHG) : await tokenChanges(key, CHG);
+    row.querySelectorAll('[data-p]').forEach(c => { const v = ch[c.dataset.p]; c.classList.toggle('sel', c.dataset.p === sel); c.classList.toggle('up', v != null && v >= 0); c.classList.toggle('down', v != null && v < 0);
+      c.querySelector('i').textContent = v == null ? '—' : (v >= 0 ? '+' : '') + v.toFixed(Math.abs(v) < 10 ? 2 : 1) + '%'; c.title = v == null ? `${c.dataset.p}: the price history doesn't reach back that far` : `${c.dataset.p} change in USD`; });
+  });
+  box.querySelectorAll('[data-spark]').forEach(async n => { const key = n.dataset.spark; setHTML(n, sparkSvg(key === 'noid' ? await noidSpark() : await tokenSpark(key))); });
+}
 
 const DEFAULTS = { tokensHidden: false, nftsHidden: false, grid: false, columns: 2 };
 function prefs() { const p = { ...DEFAULTS, ...(load(KEYS.assetPrefs, {}) || {}) }; if (![2, 3, 4].includes(p.columns)) p.columns = 2; return p; }
@@ -53,11 +67,14 @@ const collapsed = new Set();
 function holdingsHtml(ctx, v) {
   const p = prefs(), toks = tokensOf(v), colls = collectionsOf(v);
   const tokenRows = toks.map(t => `<div class="ga-trow">${art(t.metadataHash, 'T')}<div class="ga-ttext">${nameSpan(t.metadataHash, 'Token ' + shortId(t.assetId), 'ga-name')}<small class="muted">${t.priceNoid == null ? 'Native token · no on-chain price' : `${esc(sig(t.priceNoid))} NOID each · ${esc(t.priceSource || 'on-chain pool')}`}</small></div>
-    <div class="ga-tval"><b class="mono">${esc(fmtM(t.units))}</b><small class="muted">${t.valueNoid == null ? '—' : '≈ ' + esc(sig(t.valueNoid)) + ' NOID'}</small></div>${t.reserved ? '<span class="ga-lock" title="Some of these tokens are used by a pending transfer">🔒</span>' : ''}
-    <button class="mini needs-wallet" data-send-token="${esc(t.assetId)}" data-units="${esc(t.units)}" hidden>Send</button></div>`).join('');
+    <div class="ga-spark" data-spark="${esc(t.assetId)}"></div>${chips(t.assetId)}
+    <div class="ga-tval"><b class="mono">${esc(fmtM(t.units))}</b><small class="muted">${t.valueNoid == null ? '—' : '≈ ' + esc(sig(t.valueNoid)) + ' NOID'}</small>${/^[1-9]\d{0,29}$/.test(String(t.lockedUnits || '')) ? `<small class="ga-locked">🔒 ${esc(fmtM(t.lockedUnits))} locked${Number.isSafeInteger(t.nextUnlock) ? ' · opens at #' + esc(t.nextUnlock.toLocaleString('en-US')) : ''}</small>` : ''}</div>${t.reserved ? '<span class="ga-lock" title="Some of these tokens are used by a pending transfer">🔒</span>' : ''}
+    ${t.assetId === 'd39e112bd3b6fb5bc3d26e9a32676a888850d11de25c8390cd8b5a18e7de4eb8' ? '<a class="mini sk-mini" href="#Staking">Stake</a>' : ''}
+    <button class="mini needs-wallet" data-send-token="${esc(t.assetId)}" data-units="${esc(/^[1-9]\d{0,29}$/.test(String(t.lockedUnits || '')) ? (BigInt(t.units) - BigInt(t.lockedUnits)).toString() : t.units)}" hidden>Send</button></div>`).join('');
   const collRows = colls.map(c => { const open = !collapsed.has(c.id); return collectionRow(c, { open, galleryHref: '#NFTs/' + c.id }) + (open ? nftList(c.items, p, x => `#NFTs/${x.collectionId}/${x.serial}`) : ''); }).join('');
   const lb = lastBalance && lastBalance.address === ctx.state.address ? lastBalance : null;
   const noidRow = `<a class="ga-trow ga-noid" href="#Send"><img class="ga-coin ga-coin-img" src="/brand/noid-coin-256.png" alt="" width="46" height="46"/><div class="ga-ttext"><b class="ga-name">NOID</b><small class="muted">Native coin</small></div>
+    <div class="ga-spark" data-spark="noid"></div>${chips('noid')}
     <div class="ga-tval"><b class="mono">${lb?.b ? esc(lb.b.display) : '—'}</b><small class="muted">${lb?.b ? (lb.r.own ? 'Our node' : 'Estimate · from the public explorer') : 'Balance not loaded'}</small></div></a>`;
   return `${noidRow}<div class="ga-sec"><button class="ga-sechead" id="token-toggle" aria-expanded="${!p.tokensHidden}"><h2>Tokens</h2><span class="ga-count">${toks.length}</span><span class="ga-chev">${p.tokensHidden ? '▸' : '▾'}</span></button>
     ${p.tokensHidden ? '' : toks.length ? `<div class="ga-tokens">${tokenRows}</div>` : `<p class="muted ga-none">${v ? 'No native tokens at this address.' : 'Not loaded yet.'}</p>`}</div>
@@ -75,7 +92,8 @@ export function drawHoldings(ctx) {
   el('nft-toggle').onclick = () => upd({ nftsHidden: !p.nftsHidden });
   if (el('as-grid')) { el('as-grid').onclick = () => upd({ grid: true }); el('as-list').onclick = () => upd({ grid: false }); el('as-cols').onchange = e => upd({ columns: Number(e.target.value) }); }
   box.querySelectorAll('[data-coll]').forEach(b => b.onclick = () => { const id = b.dataset.coll; collapsed.has(id) ? collapsed.delete(id) : collapsed.add(id); drawHoldings(ctx); });
-  bindAssetSend(ctx); paint(box, () => Boolean(el('holdings')));
+  bindAssetSend(ctx); paint(box, () => Boolean(el('holdings'))); fillChanges(box);
+  el('chg-tabs')?.querySelectorAll('[data-cp]').forEach(b => { b.classList.toggle('on', b.dataset.cp === (p.chgPeriod || '24H')); b.onclick = () => upd({ chgPeriod: b.dataset.cp }); });
 }
 export async function loadHoldings(ctx) {
   const addr = ctx.state.address; if (!addr) return;
@@ -131,7 +149,7 @@ export default {
     return `${heading('WALLET / ASSETS', 'Wallet assets.', 'Your NOID balance, tokens with their on-chain price, and NFTs with collection floors. Nothing is invented.')}
     <div class="asset-toolbar">${provenanceBadge('explorer-indexed')}<button class="mini" id="asset-refresh">↻ ${cached ? 'Refresh' : 'Fetch'} public balance</button><span id="asset-status" class="muted" role="status">${cached ? 'Showing last result from this visit' : 'Not requested'}</span></div>
     <div id="public-balance" aria-live="polite">${cached}</div>
-    ${panel(`<div class="ga-assethead"><h2>Your assets</h2><div class="ga-tools"><button class="mini rf" id="holdings-refresh" aria-label="Refresh verified assets"><span class="rf-ic" aria-hidden="true">↻</span> Refresh</button><a class="mini" href="#NFTs">NFT gallery ↗</a></div></div>
+    ${panel(`<div class="ga-assethead"><h2>Your assets</h2><div class="pf-tabs" role="group" aria-label="Highlight period" id="chg-tabs">${CHG.map(p => `<button type="button" data-cp="${p}">${p}</button>`).join('')}</div><div class="ga-tools"><button class="mini rf" id="holdings-refresh" aria-label="Refresh verified assets"><span class="rf-ic" aria-hidden="true">↻</span> Refresh</button><a class="mini" href="#NFTs">NFT gallery ↗</a></div></div>
      <p class="fine-label" id="holdings-status" role="status">${esc(inventoryLine(cachedHoldings(ctx.state.address)))}</p><div id="holdings" aria-live="polite"></div>`, 'settings-panel ga-assets')}`;
   },
   attach(ctx) {

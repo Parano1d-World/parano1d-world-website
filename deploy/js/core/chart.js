@@ -1,5 +1,5 @@
-import { esc } from './dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from './html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc } from './dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from './html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const KEY = k => 'p1w_chart_mode_' + k;
 const modeOf = (k, dflt) => { try { const v = localStorage.getItem(KEY(k)); return v === 'line' || v === 'candles' ? v : dflt; } catch { return dflt; } };

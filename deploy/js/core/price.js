@@ -40,4 +40,4 @@ export function sourceLine(p) {
 }
 export const usd = (noid, p = lastPrice()) => { if (!p || !Number.isFinite(+noid)) return '—'; const v = +noid * +p.usd; return v.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: v < 1 ? 4 : 2, maximumFractionDigits: v < 1 ? 4 : 2 }); };
 let gate = () => true; export const setPriceGate = f => { gate = typeof f === 'function' ? f : () => true; };
-export function watchPrice(fn, opts) { if (!gate()) { try { fn(null); } catch {} return () => {}; } listeners.add(fn); if (current) fn(current); if (!timer) { getPrice(opts); timer = setInterval(() => getPrice(opts), 60_000); } return () => { listeners.delete(fn); if (!listeners.size) { clearInterval(timer); timer = null; } }; }
+export function watchPrice(fn, opts) { if (!gate()) { try { fn(null); } catch {} return () => {}; } listeners.add(fn); if (current) fn(current); if (!timer) { getPrice(opts); timer = setInterval(() => { if (typeof document === 'undefined' || !document.hidden) getPrice(opts); }, 20_000); } return () => { listeners.delete(fn); if (!listeners.size) { clearInterval(timer); timer = null; } }; }

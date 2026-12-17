@@ -1,15 +1,15 @@
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { officialBadge } from '../core/official.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { amountEntry } from '../core/amount-entry.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { heading, panel, esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { IS_DESKTOP_APP, MARKET_SIGNING } from '../core/flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { parseNoidAmount, formatMicro } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { cachedHoldings, refreshHoldings, collectionsOf, listedOf } from '../core/holdings.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { art, nameSpan, paint, shortId, fmtUnits } from './asset-views.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { groupsNow } from './nft-collections.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { officialBadge } from '../core/official.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { amountEntry } from '../core/amount-entry.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { heading, panel, esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { apiGet } from '../core/api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from '../core/vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { IS_DESKTOP_APP, MARKET_SIGNING } from '../core/flags.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { parseNoidAmount, formatMicro } from '../core/validation.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { cachedHoldings, refreshHoldings, collectionsOf, listedOf } from '../core/holdings.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { art, nameSpan, paint, shortId, fmtUnits } from './asset-views.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { groupsNow } from './nft-collections.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 export const MARKET_ACTIONS = Object.freeze(['buy_nft', 'list_nft', 'cancel_listing']);
 const DAY_BLOCKS = 2880;
@@ -40,7 +40,7 @@ function extension() {
 }
 
 let state = { tab: 'browse', sort: 'price', q: '', group: 'trend' }, seq = 0;
-const NGROUPS = [['trend', 'Trending'], ['new', 'Just dropped'], ['floor', 'Lowest floor'], ['official', 'Official']];
+const NGROUPS = [['trend', 'Name A–Z'], ['floor', 'Lowest floor'], ['new', 'Date created'], ['official', 'Official']];
 export const market = {
   title: 'NFT marketplace',
   render: () => `${heading('NFTS / MARKETPLACE', 'Buy and sell Parano1d NFTs.', 'Wallet to wallet on the Parano1d chain. Your NFT stays in your wallet while it is listed; the buyer pays you directly. Parano1d World never holds NFTs or NOID.')}
@@ -60,7 +60,7 @@ async function browse(my) {
   const r = await groupsNow(); if (my !== seq || !el('mk2-body')) return;
   const ql = state.q.toLowerCase();
   const floorCmp = (x, y) => cmp(x.floorMicro ?? '1' + '0'.repeat(30), y.floorMicro ?? '1' + '0'.repeat(30));
-  const SORT = { trend: (x, y) => y.listed - x.listed || y.official - x.official || floorCmp(x, y), new: (x, y) => y.created - x.created, floor: (x, y) => (y.listed > 0) - (x.listed > 0) || floorCmp(x, y), official: (x, y) => y.listed - x.listed };
+  const SORT = { trend: (x, y) => String(x.name || '').localeCompare(String(y.name || ''), 'en', { sensitivity: 'base' }) || String(x.id).localeCompare(String(y.id)), new: (x, y) => y.created - x.created, floor: (x, y) => (y.listed > 0) - (x.listed > 0) || floorCmp(x, y), official: (x, y) => y.listed - x.listed };
   const list = r.groups.filter(g => (state.group !== 'official' || g.official) && (!ql || (g.name || '').toLowerCase().includes(ql) || g.creator.startsWith(ql) || g.id.startsWith(ql))).sort(SORT[state.group] || SORT.trend);
   const live = r.groups.reduce((s, g) => s + g.listed, 0);
   setHTML(el('mk2-body'), `<div class="xp-stats xp-stats-4"><article class="xp-stat"><span>LIVE LISTINGS</span><strong>${live.toLocaleString()}</strong><small>Right now</small></article>
@@ -119,8 +119,8 @@ async function act(action, d) {
     return;
   }
   if (!IS_DESKTOP_APP && !MARKET_SIGNING) { modal('<h2>Use the extension or the Desktop Wallet</h2><p class="muted">Approving NFT trades on this page is switched off. Install the Parano1d World extension or the Desktop Wallet to buy and list.</p>', { label: 'Marketplace' }); return; }
-  const { planNative, authorizeAndSubmit } = await import('./wallet-send.js?v=20261122b-v252-cacc9602f-0338806c3f');
-  const { reviewPayment, reviewDigest, approvalOk } = await import('./payment-review.js?v=20261122b-v252-cacc9602f-0338806c3f');
+  const { planNative, authorizeAndSubmit } = await import('./wallet-send.js?v=20261122b-v252-c9951b958-05b0ba3e2c');
+  const { reviewPayment, reviewDigest, approvalOk } = await import('./payment-review.js?v=20261122b-v252-c9951b958-05b0ba3e2c');
   modal('<div class="txs"><h2>Checking the exact terms…</h2><p class="muted">Our node prepares the transaction; your wallet checks it before anything is shown for signing.</p></div>', { label: 'Marketplace' });
   let plan; try { plan = await planNative(w.address, request, { market: true }); } catch (e) { closeModal(); modal(`<h2>Can't ${esc(verb)}</h2><p class="muted"><span translate="no">${esc(e.message)}</span></p>`, { label: 'Marketplace' }); return; }
   closeModal();
@@ -160,7 +160,7 @@ function listForm(w, x, height) {
     <label class="input-label" for="mk2-dur">LISTING ENDS</label><select id="mk2-dur">${DURATIONS.map(([t], i) => `<option value="${i}"${i === 2 ? ' selected' : ''}>${t}</option>`).join('')}</select>
     <p class="muted small">Your NFT stays in your wallet while it is listed. Whoever buys it pays you directly, and it moves to them in the same transaction. You can cancel any time before that.</p>
     <p class="error" id="mk2-lerr" role="alert"></p><button class="btn primary" type="submit">Review</button></form>`, { label: 'List for sale' });
-  { const sub = el('mk2-price-sub'); el('mk2-price').oninput = async () => { const v = Number(el('mk2-price').value.replace(/,/g, '')); const P = await import('../core/price.js?v=20261122b-v252-cacc9602f-0338806c3f'); const p = P.lastPrice() || await P.getPrice().catch(() => null); if (el('mk2-price-sub')) sub.textContent = p && v > 0 ? `≈ $${(v * Number(p.usd)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''; }; }
+  { const sub = el('mk2-price-sub'); el('mk2-price').oninput = async () => { const v = Number(el('mk2-price').value.replace(/,/g, '')); const P = await import('../core/price.js?v=20261122b-v252-c9951b958-05b0ba3e2c'); const p = P.lastPrice() || await P.getPrice().catch(() => null); if (el('mk2-price-sub')) sub.textContent = p && v > 0 ? `≈ $${(v * Number(p.usd)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : ''; }; }
   el('mk2-lf').onsubmit = e => {
     e.preventDefault(); let ask; try { ask = String(parseNoidAmount(el('mk2-price').value)); } catch (z) { el('mk2-lerr').textContent = z.message; return; }
     const [label, blocks] = DURATIONS[Number(el('mk2-dur').value)] || DURATIONS[3];

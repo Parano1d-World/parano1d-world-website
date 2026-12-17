@@ -20,7 +20,14 @@
     document.querySelectorAll('[data-mac-dmg]').forEach(n => { n.hidden = !files[n.dataset.macDmg]; });
     const anyDmg = Object.keys(files).some(f => f.endsWith('.dmg')); document.querySelectorAll('[data-mac-dmg-steps]').forEach(n => { n.hidden = !anyDmg; });
     const set = (name, meta, label, sub, href, st, note) => { $('dw-os-name').textContent = name; $('dw-meta').textContent = meta.filter(Boolean).join(' · '); $('dw-big-label').textContent = label; $('dw-big-sub').textContent = sub; big.href = href; steps(st); $('dw-hero-note').textContent = note; hero.hidden = false; };
-    if (os === 'windows') {
+    document.querySelectorAll('[data-win-setup]').forEach(n => { n.hidden = !files['Parano1d-World-Wallet-Setup.exe']; });
+    if (os === 'windows' && files['Parano1d-World-Wallet-Setup.exe']) {
+      const cpu = arch === 'arm' ? 'ARM' : arch === 'x86' && bits === '64' ? 'x64 (Intel/AMD)' : '64-bit';
+      set(win11 === true ? 'Windows 11' : win11 === false ? 'Windows 10' : 'Windows', [cpu, v], 'Download for Windows', ['Setup .exe', mb(files['Parano1d-World-Wallet-Setup.exe']?.bytes)].filter(Boolean).join(' · '), '/downloads/desktop/Parano1d-World-Wallet-Setup.exe',
+        ['Open the download (Parano1d-World-Wallet-Setup.exe).', 'If Windows says "Windows protected your PC", choose More info, then Run anyway. (It shows once because the installer isn\u2019t code-signed yet.)', 'Click Install. Setup downloads the app runtime, checks every file and adds Start menu and Desktop icons.', 'Click Finish to open your wallet.'],
+        'Installs for your Windows user only; no administrator needed. Uninstall any time from Settings › Apps.');
+      big.setAttribute('download', '');
+    } else if (os === 'windows') {
       const cpu = arch === 'arm' ? 'ARM' : arch === 'x86' && bits === '64' ? 'x64 (Intel/AMD)' : '64-bit';
       set(win11 === true ? 'Windows 11' : win11 === false ? 'Windows 10' : 'Windows', [cpu, v], 'Download for Windows', ['.zip', mb(files['Parano1d-World-Wallet-Windows.zip']?.bytes)].filter(Boolean).join(' · '), '/downloads/desktop/Parano1d-World-Wallet-Windows.zip',
         ['Open the download and choose Extract all, then Extract.', 'In the extracted folder, double-click Install.cmd. If Windows says "Windows protected your PC", choose More info, then Run anyway.', 'A blue window shows the progress. There are no questions. The wallet opens when it is done.'],

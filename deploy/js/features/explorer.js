@@ -1,17 +1,18 @@
-import { setNodeChip, offlineWord } from '../core/node-chip.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { esc, el, ext } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { isParanoid } from '../core/theme.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { createBackoff, retryLabel } from '../core/retry.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { formatMicro, isPublicAddress, normalizeAddress, isTxid } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { normalizeNetwork } from '../data/chain-reader.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { tokensPanel, tokensPage, tokenPage, holdingsPanel, tname } from './explorer-tokens.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { seriesChart, attachCharts, sparkLine, chartRange, onChartRange } from '../core/chart.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { exchangesShell, attachExchanges } from './explorer-exchanges.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { fillAssetMedia } from '../core/assetmeta.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { labelBadge, claimBadge, claimOf, claim, unclaim, richTable, richSummary, entityCards, exchangeTotals, exchangeStrip, labelEvents, claimsPanel, attachClaims, entityDetail, distributionPanel, lockBox } from './explorer-entities.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setNodeChip, offlineWord } from '../core/node-chip.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { esc, el, ext } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { apiGet } from '../core/api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { isParanoid } from '../core/theme.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { createBackoff, retryLabel } from '../core/retry.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { formatMicro, isPublicAddress, normalizeAddress, isTxid } from '../core/validation.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { normalizeNetwork } from '../data/chain-reader.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { tokensPanel, tokensPage, tokenPage, holdingsPanel, tname } from './explorer-tokens.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { seriesChart, attachCharts, sparkLine, chartRange, onChartRange } from '../core/chart.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { exchangesShell, attachExchanges } from './explorer-exchanges.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { holdersPage, attachHolders } from './explorer-holders.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { fillAssetMedia } from '../core/assetmeta.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { labelBadge, claimBadge, claimOf, claim, unclaim, richTable, richSummary, entityCards, exchangeTotals, exchangeStrip, labelEvents, claimsPanel, attachClaims, entityDetail, distributionPanel, lockBox } from './explorer-entities.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 function indexGap() { const c = cache.status?.coverage; if (!c || !(c.bodiesMissing > 0) || !(c.blocks > 0)) return '';
   const have = Math.max(0, c.blocks - c.bodiesMissing), pct = Math.floor(have / c.blocks * 100); return ` · counts only the ${pct}% of blocks indexed so far (${num(c.bodiesMissing)} older blocks still missing), so the full history can be larger`; }
@@ -146,7 +147,7 @@ function shell(inner) {
   <form class="xp-search" id="xp-search" role="search" novalidate><label class="visually-hidden" for="xp-q">Search block height, block hash, transaction ID or address</label>
    <input id="xp-q" autocomplete="off" spellcheck="false" placeholder="Block height · block hash · transaction ID · o1… address"/><button class="btn primary" type="submit">Search</button></form>
   <p class="error" id="xp-search-error" role="alert"></p>
-  <nav class="xp-tabs" aria-label="Explorer sections">${[['', 'Overview'], ['blocks', 'Blocks'], ['txs', 'Transactions'], ['tokens', 'Tokens'], ['exchanges', 'Exchanges'], ['richlist', 'Rich list']].map(([k, t]) => `<a href="#Explorer${k ? '/' + k : ''}" data-tab="${k}">${t}</a>`).join('')}<a href="#Explorer/mempool" data-tab="mempool">Mempool</a><a href="#Explorer/pools" data-tab="pools">Pools</a></nav>
+  <nav class="xp-tabs" aria-label="Explorer sections">${[['', 'Overview'], ['blocks', 'Blocks'], ['txs', 'Transactions'], ['tokens', 'Tokens'], ['exchanges', 'Exchanges'], ['holders', 'Holders'], ['richlist', 'Rich list']].map(([k, t]) => `<a href="#Explorer${k ? '/' + k : ''}" data-tab="${k}">${t}</a>`).join('')}<a href="#Explorer/mempool" data-tab="mempool">Mempool</a><a href="#Explorer/pools" data-tab="pools">Pools</a></nav>
   <div id="xp-body">${inner}</div></section>`;
 }
 function dashboardSkeleton() {
@@ -177,7 +178,7 @@ function dashboardSkeleton() {
    <section class="xp-panel ov-scroll" id="xp-pools"><div class="xp-panel-head"><h2>Mining pools</h2><span class="fine-label">BALANCES FROM OUR NODE · NAMES MARKED IF NOT PROVEN</span></div><div id="xp-pools-body"><p class="muted">Loading…</p></div></section>
   </div>
   <section class="xp-panel xp-ex-full" id="xp-exchanges"><div class="xp-panel-head"><h2>Exchanges</h2><a class="fine-label xp-more" href="#Explorer/exchanges">FULL HISTORY →</a></div><div id="xp-ex-body"><p class="muted">Loading…</p></div></section>
-  <section class="xp-panel" id="xp-rich"><div class="xp-panel-head"><h2>Rich list</h2><a class="fine-label xp-more" href="#Explorer/richlist">FULL LIST →</a></div><div id="xp-rich-body"><p class="muted">Loading…</p></div></section>
+  <section class="xp-panel" id="xp-rich"><div class="xp-panel-head"><h2>Rich list</h2><span><a class="fine-label xp-more" href="#Explorer/holders">HOLDERS AND MAP →</a> <a class="fine-label xp-more" href="#Explorer/richlist">FULL LIST →</a></span></div><div id="xp-rich-body"><p class="muted">Loading…</p></div></section>
   <div class="ov-grid ov-4-4-4">
    <section class="xp-panel ov-scroll" id="xp-team"><div class="xp-panel-head"><h2>Team &amp; fund wallets</h2><span class="fine-label">FROM CONSENSUS RULES</span></div><div id="xp-team-body"><p class="muted">Loading…</p></div></section>
    <section class="xp-panel ov-scroll" id="xp-new"><div class="xp-panel-head"><h2>Newly identified</h2><span class="fine-label">AUTO-DISCOVERED</span></div><div id="xp-new-body"><p class="muted">Loading…</p></div></section>
@@ -331,6 +332,11 @@ async function showList(kind, before = null) {
     el('xp-body').querySelectorAll('[data-list-before]').forEach(b => b.onclick = () => { showList(kind, b.dataset.listBefore ? Number(b.dataset.listBefore) : null); window.scrollTo({ top: 0 }); });
   } catch (e) { detailError(e); }
 }
+async function showHolders() {
+  try { const r = await xp('holders'); sourceBadge(true, { nodeOnline: true }); if (!el('xp-body')) return;
+    setHTML(el('xp-body'), holdersPage(r, prov('node-verified'))); attachHolders(el('xp-body')); }
+  catch (e) { if (el('xp-body')) setHTML(el('xp-body'), `<nav class="xp-crumbs" aria-label="Breadcrumb"><a href="#Explorer">Explorer</a> › Holders</nav><section class="xp-panel"><p class="error">Holder figures need our node right now (${esc(e.message)}).</p><button class="btn subtle" id="xh-retry" type="button">Try again</button></section>`); const b = el('xh-retry'); if (b) b.onclick = showHolders; }
+}
 async function showRichlist(page = 1) {
   try {
     const per = 100, r = await xp('richlist', `limit=${per}&offset=${(page - 1) * per}`); sourceBadge(true, { nodeOnline: true });
@@ -413,7 +419,7 @@ async function proofCheck(txid) {
   const rpc = async (src, method, params) => { const r = await fetch('/api/chain-rpc', { redirect: 'error', method: 'POST', cache: 'no-store', credentials: 'omit', headers: { 'content-type': 'application/json', ...(src === 'public' ? { 'x-p1w-source': 'public' } : {}) }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'paranoid_' + method, params }) });
     const j = await r.json(); if (j.error) throw new Error(j.error.message || 'error'); return j.result; };
   try {
-    const { checkPayment } = await import('../core/chain-proof.js?v=20261122b-v252-cacc9602f-0338806c3f');
+    const { checkPayment } = await import('../core/chain-proof.js?v=20261122b-v252-c9951b958-05b0ba3e2c');
     const r = await checkPayment(txid, { read: rpc, txidsOf: async h => (await xp('block', 'id=' + h)).transactions.map(x => x.txid) });
     const ms = Math.round(performance.now() - t0);
     if (r.ok) { out.className = 'xp-proof-ok'; out.textContent = `Checked in this browser · block ${r.height.toLocaleString('en-US')} with ${r.confirmations} block${r.confirmations === 1 ? '' : 's'} on top. Our node and the public node gave the same headers; their proof of work and links check out; the payment is in the block\u2019s transaction root. (${ms} ms)`; }
@@ -515,7 +521,7 @@ export default {
   render: ctx => {
     const [kind] = ctx.params || [];
     if (kind === 'exchanges') return shell(exchangesShell());
-    return shell(['block', 'tx', 'address', 'richlist', 'entity', 'tokens', 'token', 'blocks', 'txs', 'mempool', 'pools'].includes(kind) ? '<section class="xp-panel"><p class="muted">Loading…</p></section>' : dashboardSkeleton());
+    return shell(['block', 'tx', 'address', 'richlist', 'holders', 'entity', 'tokens', 'token', 'blocks', 'txs', 'mempool', 'pools'].includes(kind) ? '<section class="xp-panel"><p class="muted">Loading…</p></section>' : dashboardSkeleton());
   },
   attach(ctx) {
     clearTimers(); ctxNow = ctx;
@@ -528,6 +534,7 @@ export default {
     else if (kind === 'tx' && isTxid(id)) showTx(id);
     else if (kind === 'address' && isPublicAddress(id || '')) showAddress(normalizeAddress(id));
     else if (kind === 'richlist') showRichlist();
+    else if (kind === 'holders') showHolders();
     else if (kind === 'blocks' || kind === 'txs') showList(kind);
     else if (kind === 'mempool') showMempool();
     else if (kind === 'pools') showPools();

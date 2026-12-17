@@ -1,9 +1,9 @@
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { seriesChart, attachCharts, sparkLine, chartRange, onChartRange } from '../core/chart.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { lastPrice, watchPrice } from '../core/price.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { apiGet } from '../core/api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { seriesChart, attachCharts, sparkLine, chartRange, onChartRange } from '../core/chart.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { lastPrice, watchPrice } from '../core/price.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const RANGES = [['24h', '24 h'], ['7d', '7 d'], ['30d', '30 d'], ['90d', '90 d'], ['all', 'All']];
 const noid = m => (m == null ? null : Number(BigInt(m)) / 1e6);

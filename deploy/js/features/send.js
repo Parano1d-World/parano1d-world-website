@@ -1,23 +1,26 @@
-import * as Sealed from '../core/sealed.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { copyText } from '../core/clipboard.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { peerAvatarHTML } from '../core/avatar.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { heading, panel, esc, el, ext, split, sideCard, checkList } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { KEYS, load } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { isPublicAddress as okAddr } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { modal, closeModal, gatedButton, unavailable } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { reviewPayment, lookalikeGate, reviewDigest, approvalOk } from './payment-review.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { planNoid, maxNoid, planCombine, authorizeAndSubmit, reconcile, pendingHtml, bindPending } from './wallet-send.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { highlight } from '../core/address-safety.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { qrSvg } from './receive.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { IS_DESKTOP_APP } from '../core/flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { listAccounts } from '../core/accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as Dup from '../core/duplicate-send.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { readContacts } from './contacts.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { svgIcon } from '../core/icons.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { isPublicAddress, normalizeAddress, parseNoidAmount, formatMicro, looksLikeSecret } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as Sealed from '../core/sealed.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { copyText } from '../core/clipboard.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { peerAvatarHTML } from '../core/avatar.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { heading, panel, esc, el, ext, split, sideCard, checkList } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { KEYS, load } from '../core/store.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { isPublicAddress as okAddr } from '../core/validation.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { modal, closeModal, gatedButton, unavailable } from '../core/ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from '../core/vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { reviewPayment, lookalikeGate, reviewDigest, approvalOk } from './payment-review.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { planNoid, maxNoid, planCombine, combineSnapshot, authorizeAndSubmit, reconcile, pendingHtml, bindPending } from './wallet-send.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { highlight } from '../core/address-safety.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { apiGet } from '../core/api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { qrSvg } from './receive.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { IS_DESKTOP_APP } from '../core/flags.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { listAccounts } from '../core/accounts.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as Dup from '../core/duplicate-send.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { readContacts } from './contacts.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { svgIcon } from '../core/icons.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as CS from '../core/coin-space.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { getPrice, lastPrice } from '../core/price.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { noidFromUsd, usdOfNoid } from '../core/usd-amount.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { isPublicAddress, normalizeAddress, parseNoidAmount, formatMicro, looksLikeSecret } from '../core/validation.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const PAID = 'p1w_paid_v1';
 const paidBefore = a => { try { return (JSON.parse(Sealed.get(PAID) || '[]') || []).includes(a); } catch { return false; } };
@@ -84,7 +87,7 @@ function payElsewhere({ to, units, retry }) {
   try { setHTML(el('pe-qr'), qrSvg(link)); } catch { setHTML(el('pe-qr'), '<p class="qr-fallback">QR unavailable. Copy the payment link.</p>'); }
   el('pe-copy').onclick = async () => { try { await copyText(link); el('pe-status').textContent = 'Payment link copied. Open it on the phone with the Parano1d app.'; } catch { el('pe-status').textContent = 'Copy blocked by this browser.'; } };
   el('pe-retry').onclick = () => { closeModal(); retry(); };
-  const check = async () => { if (!el('pe-status')) return clearInterval(t); try { const st = await apiGet('/api/explorer/status'); if (st?.ok && st.gateway !== 'offline' && !st.backup) { el('pe-status').textContent = 'Our node is back. You can send it here now.'; el('pe-status').dataset.state = 'ok'; el('pe-retry').disabled = false; clearInterval(t); } } catch {} };
+  const check = async () => { if (!el('pe-status')) return clearInterval(t); try { const st = await apiGet('/api/explorer/status', { fresh: true }); if (st?.ok && st.gateway !== 'offline' && !st.backup) { el('pe-status').textContent = 'Our node is back. You can send it here now.'; el('pe-status').dataset.state = 'ok'; el('pe-retry').disabled = false; clearInterval(t); } } catch {} };
   const t = setInterval(check, 15000); check();
 }
 
@@ -95,12 +98,13 @@ export default {
   ${peopleStrip()}
   <label class="input-label" for="send-to">RECIPIENT PUBLIC ADDRESS</label><textarea id="send-to" rows="2" required placeholder="o1…" spellcheck="false" autocomplete="off"></textarea><div class="send-paste"><button type="button" class="mini" id="send-paste">Paste address</button><span class="help" id="send-paste-msg" aria-live="polite"></span></div>
   <div id="send-from-wrap"${listAccounts().length ? '' : ' hidden'}><label class="input-label" for="send-from">FROM</label><select id="send-from">${listAccounts().map(a => `<option value="${esc(a.address)}">${esc(a.nickname)} · ${esc(a.address.slice(0, 6))}…${esc(a.address.slice(-4))}</option>`).join('')}</select></div>
-  <div class="send-amount-head"><label class="input-label" for="send-amount">AMOUNT · NOID</label><span class="send-avail" id="send-avail" aria-live="polite">Available: checking…</span></div>
-  <div class="send-amount-row"><input id="send-amount" type="text" inputmode="decimal" placeholder="0.000000" required autocomplete="off"/><button class="btn subtle" type="button" id="send-max" disabled>Max</button></div>
+  <div class="send-amount-head"><label class="input-label" for="send-amount" id="send-amount-label">AMOUNT · NOID</label><span class="send-avail" id="send-avail" aria-live="polite">Available: checking…</span></div>
+  <div class="send-amount-row"><input id="send-amount" type="text" inputmode="decimal" placeholder="0.000000" required autocomplete="off" aria-describedby="send-conv"/><input id="send-usd" type="text" inputmode="decimal" placeholder="0.00" autocomplete="off" aria-label="Amount in USD" aria-describedby="send-conv" hidden/><span class="send-units" role="radiogroup" aria-label="Type the amount in"><button type="button" role="radio" data-su="NOID" class="on" aria-checked="true">NOID</button><button type="button" role="radio" data-su="USD" aria-checked="false">USD</button></span><button class="btn subtle" type="button" id="send-max" disabled>Max</button></div>
+  <p class="help send-conv" id="send-conv" aria-live="polite"></p>
   <label class="input-label" for="send-note">LOCAL NOTE (OPTIONAL)</label><input id="send-note" type="text" maxlength="140" placeholder="For your own reference"/>
   <p class="error" id="send-error" role="alert"></p><button class="btn primary" type="submit">Review payment</button></form>
   <div id="send-pending"></div>
-  <div class="send-combine"><button class="mini" type="button" id="send-combine">Combine coins…</button><small class="muted">Many small payments in one wallet make later payments cost more. Combine them into one coin in the same wallet, for one network fee.</small><p class="error" id="send-combine-error" role="alert"></p></div>
+  <div class="send-combine"><div class="cs" id="send-space" hidden aria-live="polite"></div><button class="mini" type="button" id="send-combine">Combine coins…</button><small class="muted">Many small payments in one wallet make later payments cost more. Combine them into one coin in the same wallet, for one network fee.</small><p class="error" id="send-combine-error" role="alert"></p></div>
   <p class="muted">Available balance is live and refreshes every 15 seconds. Max leaves room for the network fee; the exact fee is shown before you approve. Watch-only addresses get an unsigned draft to finish in their own wallet.</p>${ext('https://web.parano1d.org/', 'Open the official web wallet')}`, 'feature-panel'), sendSide(), 'Send help')}`,
   async attach(ctx) {
     document.querySelectorAll('[style-hue]').forEach(n => n.style.setProperty('--h', n.getAttribute('style-hue')));
@@ -144,8 +148,55 @@ export default {
       };
       refresh(); const t = setInterval(() => { if (!el('send-avail') || ctx.current() !== 'Send') return clearInterval(t); if (document.visibilityState === 'visible') refresh(); }, 15000);
     }
+    { const amt = el('send-amount'), usd = el('send-usd'), conv = el('send-conv'), at = p => `$${Number(p.usd).toPrecision(4)} per NOID`;
+      let unit = 'NOID';
+      const price = async () => lastPrice() || await getPrice().catch(() => null);
+      const fromNoid = async () => { const p = await price(); if (!el('send-conv')) return; const u = usdOfNoid(amt.value, p?.usd);
+        conv.textContent = !amt.value.trim() ? '' : !p ? 'No USD price right now' : u === null ? '' : `≈ $${u} at ${at(p)}`; if (unit === 'NOID') usd.value = u === null || u === '<0.01' ? '' : u; };
+      const fromUsd = async () => { const p = await price(); if (!el('send-conv')) return; if (!p) { amt.value = ''; conv.textContent = 'No USD price right now: switch to NOID'; return; }
+        const n = noidFromUsd(usd.value, p.usd); if (n === null) { amt.value = ''; conv.textContent = usd.value.trim() ? 'Enter dollars and cents, like 15 or 15.50' : ''; return; }
+        amt.value = n; conv.textContent = `= ${n} NOID at ${at(p)} · the NOID amount is what is sent`; };
+      const setUnit = u => { unit = u; document.querySelectorAll('[data-su]').forEach(b => { const on = b.dataset.su === u; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+        amt.hidden = u === 'USD'; usd.hidden = u !== 'USD'; el('send-amount-label').setAttribute('for', u === 'USD' ? 'send-usd' : 'send-amount'); el('send-amount-label').textContent = u === 'USD' ? 'AMOUNT · USD' : 'AMOUNT · NOID';
+        (u === 'USD' ? usd : amt).focus(); u === 'USD' ? (usd.value ? fromUsd() : (conv.textContent = '')) : fromNoid(); };
+      document.querySelectorAll('[data-su]').forEach(b => { b.onclick = () => setUnit(b.dataset.su); });
+      amt.addEventListener('input', fromNoid); usd.addEventListener('input', fromUsd);
+      el('send-max')?.addEventListener('click', () => { if (unit === 'USD') setUnit('NOID'); setTimeout(fromNoid, 800); });
+      if (amt.value) fromNoid(); }
     async function drawPending() { const box = el('send-pending'); if (!box) return; const l = await reconcile().catch(() => []); if (!el('send-pending')) return; setHTML(box, pendingHtml(l)); bindPending(box, drawPending); }
     drawPending(); const pt = setInterval(() => { if (!el('send-pending') || ctx.current() !== 'Send') return clearInterval(pt); if (document.visibilityState === 'visible') drawPending(); }, 20000);
+    { let secs = null, secsAt = 0, seq = 0;
+      const draw = async (force = false) => {
+        const box = el('send-space'), owner = el('send-from')?.value || ''; if (!box) return; if (!owner) { box.hidden = true; return; } const my = ++seq;
+        if (force === true || Date.now() - secsAt > 55_000 || !secs) { try { secs = await apiGet('/api/explorer/statemap', { fresh: true }); secsAt = Date.now(); } catch { secs = secs || null; } }
+        let snap = null; try { snap = await combineSnapshot(owner); } catch {}
+        if (my !== seq || !el('send-space')) return;
+        const sp = secs && CS.space(secs.activeSlots, secs.logSlots), grid = sp && secs.sectionsMatchHeader ? CS.sections(secs.liveCounts, secs.activeSlots) : null;
+        if (!sp && !snap) { box.hidden = true; return; }
+        const n0 = x => Number(x).toLocaleString('en-US'), coins = snap?.coins || [], log = secs?.logSlots ?? 24;
+        const mineSegs = new Set(coins.map(c => CS.segmentOf(c.slot, log))), per = grid?.per || 1;
+        const used = coins.filter(c => c.state === 'used'), conf = coins.filter(c => c.state === 'confirming'), next = coins.filter(c => c.state === 'not_used');
+        const maxC = grid ? Math.max(1, ...grid.counts) : 1;
+        setHTML(box, `${sp ? `<div class="cs-h"><b>Network coin space</b><span class="cs-live">Live</span></div>
+          <p class="cs-big">${n0(sp.taken)} of ${n0(sp.capacity)} slots taken</p><p class="muted">${n0(sp.available)} available · verified by our node at block ${n0(secs.height ?? 0)}</p>
+          <div class="cs-bar" role="img" aria-label="${(sp.bps / 100).toFixed(2)}% of the coin table is taken"><i class="cs-fill"></i><b class="cs-m m50"></b><b class="cs-m m75"></b><b class="cs-m m90"></b></div>
+          <p class="cs-note">New coins cost 2× the growth fee once the table is 50% full, 4× at 75% and 8× at 90%. Combining adds no coins, so it never pays it.</p>` : ''}
+          ${grid ? `<div class="cs-grid" role="img" aria-label="The network's coin table in ${grid.counts.length} sections">${grid.counts.map((c, i) => { const mine = [...mineSegs].some(sg => Math.floor(sg / per) === i); return `<i data-l="${c ? Math.min(8, 1 + Math.floor(c / maxC * 7.999)) : 0}"${mine ? ' class="mine"' : ''} title="Section ${i}: ${n0(c)} coins"></i>`; }).join('')}</div>
+            <p class="cs-cap">The network's coin table in ${grid.counts.length} sections. Darker is fuller; outlined sections hold your coins.</p>
+            ${coins.length ? `<p class="cs-cap">Your ${n0(coins.length)} coin${coins.length === 1 ? ' is' : 's are'} in ${CS.sectionList([...mineSegs])}. Each section holds ${n0((secs.bucketCapacity) || 65536)} slots.</p>` : ''}`
+            : sp ? '<p class="cs-cap">The section map appears once our node\u2019s section counts match its verified header.</p>' : ''}
+          ${coins.length ? `<div class="cs-coins" aria-label="Your coins">${coins.slice(0, 48).map(c => `<i class="cs-c ${c.state}" data-a="${esc(c.amount)}" title="${esc(formatMicro(BigInt(c.amount)).replace(/\.?0+$/, ''))} NOID"></i>`).join('')}${coins.length > 48 ? `<span class="cs-more">+${n0(coins.length - 48)} more</span>` : ''}</div>
+            <ul class="cs-sum">${used.length >= 2 ? `<li><i class="cs-dot used"></i>${n0(used.length)} coins become 1 · frees ${n0(used.length - 1)} slot${used.length - 1 === 1 ? '' : 's'}</li>` : `<li><i class="cs-dot used"></i>Nothing to combine yet</li>`}
+              ${conf.length ? `<li><i class="cs-dot confirming"></i>${n0(conf.length)} in a transfer that\u2019s still confirming (left out)</li>` : ''}
+              ${next.length ? `<li><i class="cs-dot not_used"></i>${n0(next.length)} wait for the next combine (${n0(snap.maxInputs)} per transfer)</li>` : ''}</ul>` : ''}`);
+        box.hidden = false;
+        const fill = box.querySelector('.cs-fill'); if (fill && sp) fill.style.width = Math.max(0.5, sp.bps / 100) + '%';
+        const amts = coins.slice(0, 48).map(c => Math.sqrt(Number(c.amount))), top = Math.max(1, ...amts);
+        box.querySelectorAll('.cs-c').forEach((n, i) => { const d = 8 + 22 * (amts[i] / top); n.style.width = n.style.height = d.toFixed(1) + 'px'; });
+      };
+      draw(); el('send-from')?.addEventListener('change', () => draw());
+      const ct = setInterval(() => { if (!el('send-space') || ctx.current() !== 'Send') return clearInterval(ct); if (document.visibilityState === 'visible') draw(); }, 30_000);
+      el('send-space')?.addEventListener('p1w-redraw', draw); window.__p1wSpaceRedraw = draw; }
     if (el('send-combine')) el('send-combine').onclick = async () => {
       const err = el('send-combine-error'), btn = el('send-combine'); err.textContent = '';
       const owner = normalizeAddress(el('send-from')?.value || ''), w = (await V.wallets()).find(x => x.addresses?.[0]?.address === owner);
@@ -160,7 +211,7 @@ export default {
         ['Wallet', `${w.nickname} · ${owner.slice(0, 6)}…${owner.slice(-4)}`], ...(plan.of > plan.coins ? [['Coins', `The ${plan.coins} smallest of ${plan.of}. Run it again to combine more.`]] : [])] });
       if (!approvalOk(ok, { to: owner, amount, digest: await reviewDigest({ to: owner, amount, fee: rFee, total: rTotal }) })) return;
       await authorizeAndSubmit({ walletId: w.id, owner, to: owner, units: plan.units, plan, kind: 'combine', label: 'Combined coins', noidOut: 0, home: true });
-      refresh(); drawPending();
+      refresh(); drawPending(); window.__p1wSpaceRedraw?.();
     };
     { const q = new URLSearchParams(ctx.query || ''); if (q.get('combine') === '1' && el('send-combine')) { const f = q.get('from') || '', sel = el('send-from');
       if (sel && [...sel.options].some(o => o.value === f)) { sel.value = f; sel.dispatchEvent(new Event('change')); }

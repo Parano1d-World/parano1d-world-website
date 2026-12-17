@@ -1,18 +1,18 @@
-import { heading, el, esc, ext } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { DASHBOARD } from '../core/local-ports.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { ASSET_V } from '../core/version.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { svgIcon } from '../core/icons.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { isPublicAddress, normalizeAddress, isWorkerLabel, isGpuIdList } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { KEYS, load } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { loadDevice, saveDevice, forgetDevice, newKeyPair, signCommand, listDevices, setActiveRig } from '../core/device.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { ago } from './explorer.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { wizardShell, attachWizard } from './mining-setup.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { listAccounts } from '../core/accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { APP_LINKS, IS_DESKTOP_APP } from '../core/flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { thisComputerCard } from './mining-thispc.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { rigCard, updatedLine, addComputerRow, miningHeader } from './rig-card.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { heading, el, esc, ext } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { DASHBOARD } from '../core/local-ports.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { ASSET_V } from '../core/version.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { svgIcon } from '../core/icons.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { isPublicAddress, normalizeAddress, isWorkerLabel, isGpuIdList } from '../core/validation.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { KEYS, load } from '../core/store.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { loadDevice, saveDevice, forgetDevice, newKeyPair, signCommand, listDevices, setActiveRig } from '../core/device.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { ago } from './explorer.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { wizardShell, attachWizard } from './mining-setup.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { listAccounts } from '../core/accounts.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { APP_LINKS, IS_DESKTOP_APP } from '../core/flags.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { thisComputerCard } from './mining-thispc.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { rigCard, updatedLine, addComputerRow, miningHeader, rigProblemHtml } from './rig-card.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 export const POOLS = { 'gbpool-ssl': 'GB Pool · TLS', gbpool: 'GB Pool · standard', innovlab: 'InnovLab', 'luckypool-us': 'LuckyPool · US', suprnova: 'Suprnova', 'rplant-na': 'RPlant · North America' };
 
@@ -49,7 +49,26 @@ export default {
   <section class="mining-guide"><div class="section-top"><h2>Supported mining routes</h2><span class="fine-label">EXTERNAL REFERENCES ↗</span></div><div class="mining-guide-grid">
    <a href="https://docs.parano1d.org/mining" target="_blank" rel="noopener noreferrer"><b>CPU solo with the official node ↗</b><p>The node's built-in miner: <code>--mode miner --cpu-threads N</code>. Solo: a full block reward each time your node finds a block.</p></a>
    <a href="https://github.com/gustlborg/gb-parano1d-miner/releases" target="_blank" rel="noopener noreferrer"><b>NVIDIA GPU miner ↗</b><p>Multi-GPU, named pools, solo-pool, per-device selection. Discloses a 2% developer fee. The rig kit verifies every download against the release checksums.</p></a>
-  </div></section>`,
+  </div></section>
+  <section class="mining-guide mining-reqs" id="mining-requirements"><div class="section-top"><h2>Mining requirements and fixes</h2></div>
+  <ul><li><b>GPU mining:</b> an NVIDIA graphics card (GeForce GTX 1000 series or newer) with a recent NVIDIA driver, on Windows 10 or 11 (64-bit).</li>
+  <li><b>CPU mining:</b> any 64-bit Windows PC. It's much slower and mines solo, so rewards are occasional and not guaranteed.</li>
+  <li><b>Not supported:</b> AMD or Intel graphics for GPU mining; mining setup on macOS and Linux for now.</li>
+  <li><b>Which graphics card do I have?</b> Open Task Manager → Performance → GPU.</li></ul>
+  <h3>If something goes wrong</h3>
+  <dl class="mining-fixes">
+  <dt>No NVIDIA card</dt><dd>Mine with your processor, or add an NVIDIA card (desktop PCs only), then press Check again.</dd>
+  <dt>NVIDIA driver too old or missing</dt><dd>Install the Game Ready or Studio driver for your card from <a href="https://www.nvidia.com/en-us/drivers/" target="_blank" rel="noopener noreferrer">nvidia.com ↗</a>, restart, then press Check again.</dd>
+  <dt>The graphics driver didn't start the miner</dt><dd>Restart the computer. If it happens again, reinstall the NVIDIA driver with Clean install, then press Check again.</dd>
+  <dt>Laptop with NVIDIA and Intel graphics</dt><dd>Settings → System → Display → Graphics: set Parano1d Mining to High performance, then press Check again.</dd>
+  <dt>Another program is using the card</dt><dd>Close it or stop its mining, then press Start.</dd>
+  <dt>Card too hot</dt><dd>Clean the fans and improve airflow, or lower GPU power on the Controls card. With Auto-restart on, mining resumes once it cools.</dd>
+  <dt>Pool can't be reached</dt><dd>Check the computer is online; a firewall or VPN may be blocking it. The miner keeps trying every minute.</dd>
+  <dt>Not enough memory on the card</dt><dd>Mine with your processor instead.</dd>
+  <dt>Paused on battery</dt><dd>Plug in, or turn off Stop on battery in Settings. Mining makes laptops run hot; keep it on a hard surface.</dd>
+  <dt>Windows' permission prompt was declined</dt><dd>Press Install again and choose Yes.</dd>
+  </dl>
+  <p class="muted small">The mining dashboard shows the same message and buttons when it finds one of these. It never shows earnings estimates; a hashrate is shown only after it has been measured on your computer.</p></section>`,
   attach(ctx) {
     const pay = load(KEYS.mining, {})?.payout; if (isPublicAddress(pay || '')) el('payout-link').href = '#Explorer/address/' + normalizeAddress(pay);
     attachWizard();
@@ -104,8 +123,10 @@ function tuneBox(st) {
   const t = st.tuning; if (!t) return '';
   return `<details class="rig-tune"><summary>Power &amp; safety</summary>
    <label class="input-label" for="rt-threads">CPU THREADS <output id="rt-threads-out">${t.cpuThreads} of ${t.maxThreads}</output></label><input id="rt-threads" type="range" min="1" max="${t.maxThreads}" value="${t.cpuThreads}" ${onOff(t.cpuThreadsAuto) ? 'disabled' : ''}/>
-   <label class="check-row"><input type="checkbox" id="rt-auto" ${onOff(t.cpuThreadsAuto) ? 'checked' : ''}/> Auto (all but two)</label>
-   <label class="input-label" for="rt-power">GPU POWER <output id="rt-power-out">${t.gpuPowerPct} %</output></label><input id="rt-power" type="range" min="40" max="100" step="5" value="${t.gpuPowerPct}"/>
+   <label class="check-row"><input type="checkbox" id="rt-auto" ${onOff(t.cpuThreadsAuto) ? 'checked' : ''}/> Auto (half the threads)</label>
+   <label class="input-label" for="rt-power">GPU POWER${(t.cards || []).length > 1 ? ', EVERY CARD' : ''} <output id="rt-power-out">${t.gpuPowerPct} %</output></label><input id="rt-power" type="range" min="40" max="100" step="5" value="${t.gpuPowerPct}"/>
+   ${(t.cards || []).length > 1 ? `<div class="rt-cards" role="group" aria-label="Graphics cards"><p class="muted small">${t.cardsTogether ? 'Every card uses the power above. Move one card\u2019s slider to set it on its own.' : 'Each card has its own power. Move the slider above to set them all the same again.'}</p>${t.cards.map(c => `<div class="rt-card"><label class="check-row"><input type="checkbox" data-card-on="${c.index}" ${c.on ? 'checked' : ''}/> Mine on GPU ${c.index} · ${esc(c.name || 'NVIDIA')}</label>
+     <label class="input-label" for="rt-card${c.index}">POWER <output id="rt-card${c.index}-out">${c.powerPct} %</output></label><input id="rt-card${c.index}" data-card-pw="${c.index}" type="range" min="40" max="100" step="5" value="${c.powerPct}" ${c.on ? '' : 'disabled'}/></div>`).join('')}</div>` : ''}
    <label class="check-row"><input type="checkbox" id="rt-safety" ${onOff(t.safetyOn) ? 'checked' : ''}/> Stop if a GPU reaches <output id="rt-maxc-out">${t.gpuMaxC} °C</output></label><input id="rt-maxc" type="range" min="60" max="95" value="${t.gpuMaxC}" aria-label="GPU temperature limit"/>
    <label class="check-row"><input type="checkbox" id="rt-battery" ${onOff(t.batteryStop) ? 'checked' : ''}/> Stop on battery power</label>
    <label class="check-row"><input type="checkbox" id="rt-awake" ${onOff(t.keepAwake) ? 'checked' : ''}/> Keep the rig awake while mining</label>
@@ -139,7 +160,7 @@ async function rigStatus() {
   const gpus = (st.stats?.gpus || []).map(g => `<li>GPU ${g.index}${hw.gpus?.find(x => x.index === g.index) ? ' · ' + esc(hw.gpus.find(x => x.index === g.index).name) : ''}: ${g.tempC ?? '—'} °C · ${g.powerW === null ? '—' : Math.round(g.powerW) + ' W'} · ${g.utilPct ?? '—'} %</li>`).join('');
   const MODE = { 'gpu-pool': 'GPU · pool', 'gpu-solo-pool': 'GPU · solo via pool', 'cpu-solo': 'CPU · solo (your node)' };
   setHTML(box, `${miningHeader(`/brand/mining-emblem-512.png?v=${ASSET_V}`, (await listDevices()).length)}
-   ${st.safetyEvent ? `<p class="rig-safety" role="status">⚠ Safety stop: ${esc(st.safetyEvent.reason)}</p>` : ''}
+   ${st.problem ? rigProblemHtml(st.problem) : st.safetyEvent ? `<p class="rig-safety" role="status">⚠ Safety stop: ${esc(st.safetyEvent.reason)}</p>` : ''}
    ${rigCard({ name: rigName(dev, s), state: st.running ? 'mining' : 'idle', hashrate: t.hashrateText, accepted: t.accepted ?? (st.running ? 0 : undefined), rejected: t.rejected, startedAt: st.startedAt, mode: st.launched?.mode || st.preferredMode, pool: st.launched?.pool || s.pool, worker: st.launched?.worker || s.worker, payout: [st.payout, st.settings?.payoutAddress, st.launched?.wallet].find(x => typeof x === 'string' && isPublicAddress(x)) || null })}
    <details class="rc-more"><summary>Computer details ${provenanceBadge('miner-reported')}</summary><dl class="rig-kv"><dt>Mode</dt><dd>${esc(MODE[st.launched?.mode || st.preferredMode] || '—')}</dd><dt>Computer</dt><dd>${esc(hw.cpuModel || '—')}${hw.threads ? ` · ${hw.threads} threads` : ''}${st.stats?.cpuLoadPct != null ? ` · CPU ${st.stats.cpuLoadPct} %` : ''}</dd><dt>GPU miner</dt><dd>${s.minerInstalled ? `GB v${esc(s.minerVersion || '?')} (verified)` : 'not installed'}</dd></dl></details>
    ${gpus ? `<ul class="rig-gpus">${gpus}</ul>` : ''}
@@ -156,6 +177,7 @@ async function rigStatus() {
   el('rig-add').onclick = () => pairForm('', true);
   const act = async (cmd, args) => { const b = el(cmd === 'stop' ? 'rig-stop' : 'rig-start'); if (b) b.disabled = true; try { await rigCall('cmd', await signCommand(dev, cmd, args)); setTimeout(rigStatus, 800); } catch (e) { el('rig-error').textContent = e.message; if (b) b.disabled = false; } };
   if (el('rig-stop')) el('rig-stop').onclick = () => act('stop');
+  if (el('rig-check')) el('rig-check').onclick = () => act('check');
   if (el('rig-start')) el('rig-start').onclick = () => act('start', { mode: el('rig-mode').value });
   el('rig-unpair').onclick = async () => { await forgetDevice(dev.storeKey); const left = await listDevices(); if (left.length) rigStatus(); else pairForm('Unpaired here. Also revoke this device on the rig dashboard.'); };
   const tb = box.querySelector('.rig-tune'); if (tb) { if (tuneOpen) tb.open = true; tb.ontoggle = () => { tuneOpen = tb.open; }; }
@@ -163,6 +185,8 @@ async function rigStatus() {
   const bind = (id, out, fmt, fn) => { const n = el(id); if (!n) return; n.oninput = () => { if (out) el(out).textContent = fmt(n.value); }; n.onchange = () => fn(n); };
   bind('rt-threads', 'rt-threads-out', v => `${v} of ${st.tuning.maxThreads}`, n => tune({ cpuThreads: Number(n.value) }));
   bind('rt-power', 'rt-power-out', v => `${v} %`, n => tune({ gpuPowerPct: n.value }));
+  box.querySelectorAll('[data-card-on]').forEach(n => { n.onchange = () => tune({ card: n.dataset.cardOn, on: n.checked ? 'on' : 'off' }); });
+  box.querySelectorAll('[data-card-pw]').forEach(n => { const out = el(`rt-card${n.dataset.cardPw}-out`); n.oninput = () => { out.textContent = n.value + ' %'; }; n.onchange = () => tune({ card: n.dataset.cardPw, powerPct: n.value }); });
   bind('rt-maxc', 'rt-maxc-out', v => `${v} °C`, n => tune({ gpuMaxC: n.value }));
   bind('rt-auto', null, null, n => tune({ cpuThreads: n.checked ? 'auto' : Number(el('rt-threads').value) }));
   bind('rt-safety', null, null, n => tune({ safetyOn: n.checked ? 'on' : 'off' }));

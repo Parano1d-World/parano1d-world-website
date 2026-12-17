@@ -1,4 +1,4 @@
-import { esc } from './dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc } from './dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 const LINK = /^\[([^\]\n]{1,60})\]\(paramo1d:\/\/message\/[0-9a-f]{64}\)\s*$/i;
 export function parseChatText(text) {
   if (typeof text !== 'string') return { body: '' };

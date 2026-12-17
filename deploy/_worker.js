@@ -16,7 +16,7 @@ export const CHANNEL = 'production';
 export const PAGE_CSP = [
   "default-src 'self'", "script-src 'self' 'wasm-unsafe-eval'", "style-src 'self'", "img-src 'self'", "font-src 'self'",
   "connect-src 'self' https://raw.githubusercontent.com", "object-src 'none'", "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
-  "frame-src 'none'", "worker-src 'self'", "manifest-src 'self'", "media-src 'none'",
+  "frame-src 'self'", "worker-src 'self'", "manifest-src 'self'", "media-src 'none'",
   "require-trusted-types-for 'script'", "trusted-types parano1d-html parano1d-engine", 'upgrade-insecure-requests',
 ].join('; ');
 export const SECURITY_TXT = ['Contact: mailto:support@koajent.com', 'Expires: 2027-12-07T00:00:00.000Z', 'Preferred-Languages: en', 'Canonical: https://parano1dworld.com/.well-known/security.txt',
@@ -38,8 +38,16 @@ export function withSecurityHeaders(response, pathname = '/') {
   const r = new Response(response.body, response);
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) r.headers.set(k, v);
   if (pathname === '/' || pathname.endsWith('.html') || pathname.startsWith('/js/') || pathname.endsWith('.css')) r.headers.set('cache-control', 'no-cache');
-  if (pathname === '/connect.html') r.headers.set('cross-origin-opener-policy', 'unsafe-none');
-  if (pathname.startsWith('/sdk/')) r.headers.set('cross-origin-resource-policy', 'cross-origin');
+  if (pathname === '/connect.html' || pathname === '/connect') {
+    r.headers.set('cross-origin-opener-policy', 'unsafe-none');
+    r.headers.set('content-security-policy', PAGE_CSP.replace("frame-ancestors 'none'", 'frame-ancestors *'));
+    r.headers.delete('x-frame-options'); r.headers.set('cross-origin-resource-policy', 'cross-origin');
+  }
+  if (pathname.startsWith('/film/')) {
+    r.headers.set('content-security-policy', PAGE_CSP.replace("frame-ancestors 'none'", "frame-ancestors 'self'").replace("media-src 'none'", "media-src 'self'"));
+    r.headers.set('x-frame-options', 'SAMEORIGIN');
+  }
+  if (pathname.startsWith('/sdk/')) { r.headers.set('cross-origin-resource-policy', 'cross-origin'); r.headers.set('cache-control', 'public, max-age=300, must-revalidate'); }
   r.headers.delete('server'); r.headers.delete('x-powered-by');
   return r;
 }
@@ -184,7 +192,7 @@ export const sameSiteOrApp = request => { const sfs = request.headers.get('sec-f
   if (sfs === 'same-origin') return true;
   if (client === 'parano1d-world-extension') return (sfs === null || sfs === 'none' || sfs === 'cross-site') && /^chrome-extension:\/\/[a-p]{32}$/.test(request.headers.get('origin') || '');
   return (sfs === null || sfs === 'none') && /^parano1d-(wallet-(ios|android)|world-desktop)$/.test(client); };
-export const WALLET_NATIVE_ACTIONS = ['transfer_token', 'transfer_nft', 'burn_token', 'burn_nft', 'trade', 'buy_nft', 'list_nft', 'cancel_listing'];
+export const WALLET_NATIVE_ACTIONS = ['transfer_token', 'transfer_nft', 'burn_token', 'burn_nft', 'lock_token', 'trade', 'buy_nft', 'list_nft', 'cancel_listing'];
 export const TRADE_ACTIONS = ['trade', 'buy_nft', 'list_nft', 'cancel_listing'];
 export const COMMERCE_LIVE = false;
 export const MARKET_ACTIONS = ['buy_nft', 'list_nft', 'cancel_listing'];
@@ -238,7 +246,7 @@ export async function walletApi(request, u, env, remoteFetch) {
   let body; try { body = JSON.parse(text); } catch { return json({ ok: false, error: 'Invalid JSON' }, 400); }
   if (!body || typeof body !== 'object' || Array.isArray(body) || 'master_hex' in body || 'seed_hex' in body) return json({ ok: false, error: 'Invalid request' }, 400);
   delete body.via;
-  if (kind === 'native' && TRADE_ACTIONS.includes(body.request?.action) && requestRegion(request)) { const k = requestRegion(request); return json({ ok: false, region: k, error: k === 'C' ? "Trading isn't available in your state yet." : "Trading isn't available in your region." }, 451); }
+  if (kind === 'native' && TRADE_ACTIONS.includes(body.request?.action)) { const off = await tradeOff(request, env); if (off) return json({ ok: false, tradeOff: true, error: off }, 451); }
   if (kind === 'native' && TRADE_ACTIONS.includes(body.request?.action)) {
     const client = request.headers.get('x-p1w-client');
     if (!['parano1d-world-extension', 'parano1d-world-desktop'].includes(client) && !(client === 'parano1d-world-web-market' && MARKET_ACTIONS.includes(body.request?.action))) return json({ ok: false, error: 'Trading is not offered on this website' }, 400);
@@ -266,15 +274,20 @@ export async function walletApi(request, u, env, remoteFetch) {
 
 const EXPLORER_ROUTES = Object.freeze({
   status: {}, mempool: {}, statemap: {}, network: {},
+  output: { id: /^[0-9a-f]{64}$/ },
   blocks: { before: /^\d{1,12}$/, limit: /^\d{1,2}$/ },
   txs: { before: /^\d{1,12}$/, limit: /^\d{1,2}$/ },
   block: { id: /^(\d{1,12}|[a-f0-9]{64})$/ },
   tx: { id: /^[a-f0-9]{64}$/ },
   address: { id: /^o1[a-z0-9]{20,140}$/, page: /^\d{1,5}$/ },
   holdings: { id: /^o1[a-z0-9]{20,140}$/ },
+  balancehistory: { id: /^o1[a-z0-9]{20,140}$/ },
+  social: { window: /^(1d|5d|7d|14d|30d|6w|all)$/, sort: /^(posts|likes|reposts|replies|influence)$/ },
   search: { q: /^[a-z0-9]{1,148}$/ },
   charts: { blocks: /^\d{1,4}$/ },
   richlist: { limit: /^\d{1,3}$/, offset: /^\d{1,6}$/ },
+  holders: {},
+  staking: { id: /^o1[a-z0-9]{20,140}$/ },
   entities: {}, labels: {}, exchanges: { range: /^(24h|7d|30d|90d|all)$/ },
   entity: { id: /^[a-z0-9-]{1,48}$/ },
   markets: { q: /^[a-z0-9 ._-]{1,64}$/, stage: /^(all|curve|pool)$/, sort: /^(liquidity|change|cap|new)$/, limit: /^\d{1,3}$/ },
@@ -282,15 +295,18 @@ const EXPLORER_ROUTES = Object.freeze({
   nfts: { sort: /^(floor|listed|items|new)$/, q: /^[a-z0-9]{1,64}$/ },
   collection: { id: /^[a-f0-9]{64}$/ },
   fee: {},
+  usd: { range: /^(1d|1w|1m|3m)$/ },
+  noidusdt: { v: /^(summary|book|trades|candles)$/, range: /^(1d|5d|1m|3m|all)$/, period: /^(15|60|240|1440)$/ },
   quote: { id: /^[a-f0-9]{64}$/, side: /^(buy|sell)$/, amount: /^\d{1,12}(\.\d{1,6})?$/, mode: /^(in|out)$/, slippageBps: /^\d{1,4}$/ },
 });
-export function cleanGateway(v, depth = 0) {
+export const LONG_TEXT_MAX = 4000;
+export function cleanGateway(v, depth = 0, long = null, max = 200) {
   if (depth > 6) return null;
   if (v === null || typeof v === 'boolean') return v;
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
-  if (typeof v === 'string') return v.length <= 200 ? v : v.slice(0, 200);
-  if (Array.isArray(v)) return v.slice(0, 4096).map(x => cleanGateway(x, depth + 1));
-  if (typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v).slice(0, 60)) if (/^[A-Za-z][A-Za-z0-9]{0,39}$/.test(k)) o[k] = cleanGateway(x, depth + 1); return o; }
+  if (typeof v === 'string') return v.length <= max ? v : v.slice(0, max);
+  if (Array.isArray(v)) return v.slice(0, 4096).map(x => cleanGateway(x, depth + 1, long));
+  if (typeof v === 'object') { const o = {}; for (const [k, x] of Object.entries(v).slice(0, 60)) if (/^[A-Za-z][A-Za-z0-9]{0,39}$/.test(k)) o[k] = cleanGateway(x, depth + 1, long, long?.has(k) && typeof x === 'string' ? LONG_TEXT_MAX : 200); return o; }
   return null;
 }
 export const PRICE_FRESH_MS = 30 * 60_000;
@@ -306,7 +322,7 @@ export function cleanPrice(p, now = Date.now()) {
   return out;
 }
 const PRICE_HEADERS = { 'content-type': 'application/json; charset=utf-8', 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET', 'cross-origin-resource-policy': 'cross-origin', 'x-content-type-options': 'nosniff', 'content-security-policy': API_CSP, 'referrer-policy': 'no-referrer' };
-const priceResponse = (body, status) => new Response(JSON.stringify(body), { status, headers: { ...PRICE_HEADERS, 'cache-control': status === 200 ? 'public, max-age=60' : 'no-store' } });
+const priceResponse = (body, status) => new Response(JSON.stringify(body), { status, headers: { ...PRICE_HEADERS, 'cache-control': status === 200 ? 'public, max-age=20' : 'no-store' } });
 export async function priceApi(request, env, remoteFetch, now = Date.now()) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...PRICE_HEADERS, 'access-control-max-age': '86400' } });
   if (request.method !== 'GET' && request.method !== 'HEAD') return new Response(JSON.stringify({ error: 'method not allowed' }), { status: 405, headers: { ...PRICE_HEADERS, allow: 'GET', 'cache-control': 'no-store' } });
@@ -342,19 +358,37 @@ export async function backupPriceApi(request, remoteFetch, now = Date.now()) {
   return priceResponse({ error: 'stale' }, 503);
 }
 const gatewayUrl = env => typeof env.GATEWAY_URL === 'string' && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(env.GATEWAY_URL) ? env.GATEWAY_URL : (typeof env.GATEWAY_URL_DEV === 'string' && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(env.GATEWAY_URL_DEV) ? env.GATEWAY_URL_DEV : null);
-const EDGE_TTL = Object.freeze({ charts: 30, richlist: 30, entities: 20, exchanges: 30, labels: 60, markets: 15, fee: 30, nfts: 30, collection: 30, network: 20 });
-let gatewayDownUntil = 0;
-export const resetGatewayBreaker = () => { gatewayDownUntil = 0; };
-const SAVED_NAMES = new Set(['status', 'network', 'blocks', 'txs', 'address', 'tx', 'holdings', 'charts', 'richlist', 'entities', 'labels', 'exchanges', 'entity', 'mempool', 'statemap', 'markets', 'nfts', 'collection', 'block']);
+const EDGE_TTL = Object.freeze({ social: 60, market: 2, noidusdt: 3, usd: 15, charts: 30, richlist: 30, holders: 30, staking: 15, entities: 20, exchanges: 30, labels: 60, markets: 15, fee: 30, nfts: 30, collection: 30, network: 20 });
+let gatewayDownUntil = 0; const downByName = new Map(), CORE_READS = new Set(['status', 'network', 'blocks']);
+export const resetGatewayBreaker = () => { gatewayDownUntil = 0; downByName.clear(); nodeCheck = { at: 0, rig: null, second: null }; };
+const SAVED_NAMES = new Set(['status', 'network', 'blocks', 'txs', 'address', 'tx', 'holdings', 'charts', 'richlist', 'holders', 'entities', 'labels', 'exchanges', 'entity', 'mempool', 'statemap', 'markets', 'nfts', 'collection', 'block']);
+export const BUNDLES = Object.freeze({
+  fast: { ttl: 8, paths: ['usd?range=1d', 'markets?limit=500&sort=liquidity', 'network', 'status', 'blocks?limit=24', 'mempool', 'txs?limit=10', 'markets?limit=8&sort=liquidity', 'blocks?limit=30', 'txs?limit=25'] },
+  slow: { ttl: 40, paths: ['charts?blocks=240', 'statemap', 'richlist?limit=15', 'richlist?limit=100&offset=0', 'entities', 'labels', 'holders', 'staking', 'exchanges?range=7d', 'exchanges?range=30d', 'markets?limit=500&sort=liquidity&stage=all', 'nfts?sort=floor'] },
+});
+async function explorerBundle(u, env, remoteFetch) {
+  const set = u.searchParams.get('set') || '', spec = Object.hasOwn(BUNDLES, set) ? BUNDLES[set] : null;
+  if (!spec) return json({ ok: false, error: 'Unknown bundle' }, 400);
+  const store = typeof caches !== 'undefined' ? caches.default : null, key = store ? new Request('https://edge.cache/api/explorer/bundle?set=' + set) : null;
+  if (store) { try { const hit = await store.match(key); if (hit) return hit; } catch {} }
+  const items = {};
+  await Promise.all(spec.paths.map(async path => { try { const r = await explorerApiLive(new URL('https://x/api/explorer/' + path), env, remoteFetch); if (r.status !== 200) return; const b = await r.json(); if (b?.ok === true && b.gateway === 'online') items['/api/explorer/' + path] = b; } catch {} }));
+  const n = Object.keys(items).length, res = json({ ok: n > 0, set, servedAt: new Date().toISOString(), items, ...(n ? {} : { error: 'Node gateway offline' }) }, n ? 200 : 503);
+  if (n && store) { try { const c = new Response(res.clone().body, res); c.headers.set('cache-control', `public, max-age=${n === spec.paths.length ? spec.ttl : Math.ceil(spec.ttl / 4)}`); await store.put(key, c); } catch {} }
+  return res;
+}
 async function explorerApi(u, env, remoteFetch, request = null) {
   const name0 = u.pathname.slice('/api/explorer/'.length), ttl = EDGE_TTL[name0];
+  if (name0 === 'bundle') return explorerBundle(u, env, remoteFetch);
   const store = typeof caches !== 'undefined' ? caches.default : null;
   const edge = ttl && store ? store : null, key = edge ? new Request('https://edge.cache' + u.pathname + u.search) : null;
   const savedKey = store && SAVED_NAMES.has(name0) ? new Request('https://edge.saved' + u.pathname + u.search) : null;
   if (edge) { try { const hit = await edge.match(key); if (hit) return hit; } catch {} }
   const paranoidOn = request && request.headers.get('x-p1w-paranoid') === 'on';
-  let res = Date.now() < gatewayDownUntil && !paranoidOn ? json({ ok: false, error: 'Node gateway offline; showing explorer data where available', gateway: 'offline' }, 503) : await explorerApiLive(u, env, remoteFetch);
-  if (res.headers.get('x-p1w-gw') === 'offline') gatewayDownUntil = Date.now() + 20_000; else if (res.status === 200) gatewayDownUntil = 0;
+  const core = CORE_READS.has(name0), lookup = u.searchParams.has('id'), downNow = Date.now() < gatewayDownUntil || (!lookup && Date.now() < (downByName.get(name0) || 0));
+  let res = downNow && !paranoidOn ? json({ ok: false, error: 'Node gateway offline; showing explorer data where available', gateway: 'offline' }, 503) : await explorerApiLive(u, env, remoteFetch);
+  if (res.headers.get('x-p1w-gw') === 'offline') { if (core) gatewayDownUntil = Date.now() + 20_000; else if (!lookup) downByName.set(name0, Date.now() + 20_000); }
+  else if (res.status === 200) { if (core) gatewayDownUntil = 0; downByName.delete(name0); }
   if (res.status >= 500 && !paranoidOn) {
     const fb = await publicExplorer(u, remoteFetch).catch(() => null); if (fb) return fb;
     if (savedKey) { try { const old = await store.match(savedKey); if (old) { const body = await old.json(); const at = Date.parse(body.servedAt || old.headers.get('date') || ''); return json({ ...body, ok: true, gateway: 'offline', backup: 'saved-copy', stale: true, ageSec: Number.isFinite(at) ? Math.max(0, Math.round((Date.now() - at) / 1000)) : null, savedAt: body.servedAt || null, note: 'Our node is restarting: this is the last answer it gave.' }, 200); } } catch {} }
@@ -461,12 +495,13 @@ export async function publicWallet(kind, b, remoteFetch) {
   return { status: 404, body: { ok: false, error: 'Unknown wallet endpoint' } };
 }
 async function explorerApiLive(u, env, remoteFetch) {
+  { const m = u.pathname.match(/^\/api\/explorer\/output\/([0-9a-f]{64})$/i); if (m) { u = new URL(u); u.pathname = '/api/explorer/output'; u.search = '?id=' + m[1].toLowerCase(); } }
   const name = u.pathname.slice('/api/explorer/'.length);
   const spec = Object.hasOwn(EXPLORER_ROUTES, name) ? EXPLORER_ROUTES[name] : null;
   if (!spec) return json({ ok: false, error: 'Unknown explorer endpoint' }, 404);
   const qs = new URLSearchParams();
   for (const [k, re] of Object.entries(spec)) { const v = (u.searchParams.get(k) || '').toLowerCase(); if (v) { if (!re.test(v)) return json({ ok: false, error: `Invalid ${k}` }, 400); qs.set(k, v); } }
-  if (['block', 'tx', 'address', 'holdings', 'market', 'quote', 'collection'].includes(name) && !qs.get('id')) return json({ ok: false, error: 'Missing id' }, 400);
+  if (['block', 'tx', 'address', 'holdings', 'market', 'quote', 'collection', 'output'].includes(name) && !qs.get('id')) return json({ ok: false, error: 'Missing id' }, 400);
   const gw = typeof env.GATEWAY_URL === 'string' && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(env.GATEWAY_URL) ? env.GATEWAY_URL : (typeof env.GATEWAY_URL_DEV === 'string' && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(env.GATEWAY_URL_DEV) ? env.GATEWAY_URL_DEV : null);
   if (!gw || !env.GATEWAY_KEY) return json({ ok: false, error: 'Node explorer is not connected yet', gateway: 'not-configured' }, 503);
   try {
@@ -475,9 +510,9 @@ async function explorerApiLive(u, env, remoteFetch) {
     if (text.length > 1_500_000) return json({ ok: false, error: 'Gateway response too large' }, 502);
     let body; try { body = JSON.parse(text); } catch { return json({ ok: false, error: 'Gateway returned invalid JSON', gateway: 'error' }, 502); }
     if (!r.ok || body?.ok !== true) return json({ ok: false, error: String(body?.error || `Gateway HTTP ${r.status}`).slice(0, 120), gateway: r.status === 401 ? 'misconfigured' : 'error' }, r.status === 404 || r.status === 400 ? r.status : 502);
-    const out = cleanGateway(body);
+    const out = cleanGateway(body, 0, name === 'social' ? new Set(['text']) : null);
     const immutable = name === 'block' && out?.block?.finality === 'final';
-    return json({ ...out, ok: true, source: 'Parano1d World node gateway', gateway: 'online' }, 200, immutable ? 300 : 0);
+    return json({ ...out, ...(name === 'status' ? { nodes: nodeVersions() } : {}), ok: true, source: 'Parano1d World node gateway', gateway: 'online' }, 200, immutable ? 300 : 0);
   } catch {
     const r = json({ ok: false, error: 'Node gateway offline; showing explorer data where available', gateway: 'offline' }, 503); r.headers.set('x-p1w-gw', 'offline'); return r;
   }
@@ -533,9 +568,10 @@ export async function rateLimited(request, bucket, n, cache = globalThis.caches?
 }
 export const API_LIMITS = [
   { re: /^\/api\/rig\/pair$/, bucket: 'pair', n: 10, block: 600 },
-  { re: /^\/api\/wallet-link\/open$/, bucket: 'wlopen', n: 20, block: 300 },
+  { re: /^\/api\/wallet-link\/open$/, bucket: 'wlopen', n: 8, block: 600 },
   { re: /^\/api\/wallet-link\/(info|send|recv|close)$/, bucket: 'wlmsg', n: 240, block: 120 },
   { re: /^\/api\/chain-rpc$/, bucket: 'chainrpc', n: 120, block: 0 },
+  { re: /^\/api\/explorer\/noidusdt-stream$/, bucket: 'nustream', n: 30, block: 0 },
   { re: /^\/api\/wallet\/crosscheck$/, bucket: 'crosscheck', n: 20, block: 0 },
   { re: /^\/api\/rig\/cmd$/, bucket: 'cmd', n: 60, block: 600 },
   { re: /^\/api\/chat\/(send|inbox)$/, bucket: 'chat', n: 120, block: 300 },
@@ -657,17 +693,21 @@ export async function nftMediaApi(u, remoteFetch, env = {}, rawFetch = remoteFet
   const h = u.searchParams.get('h') || ''; if (!/^[a-f0-9]{64}$/.test(h)) return json({ ok: false, error: 'Invalid hash' }, 400);
   try {
     if (u.pathname === '/api/nft/meta') {
+      const mKey = new Request(`${u.origin}/api/nft/meta?h=${h}`);
+      if (cache) { try { const hit = await cache.match(mKey); if (hit) return hit; } catch {} }
+      const keepM = async res => { if (cache && (res.status === 200 || res.status === 404)) { try { await cache.put(mKey, res.clone()); } catch {} } return res; };
       const r = await remoteFetch(`${TRADEDATA}metadata/${h}.json`, { headers: { accept: 'application/json', 'user-agent': 'Parano1dWorld-Site/2.5.2' }, signal: AbortSignal.timeout(8000), redirect: 'manual' });
-      if (r.status === 404) return json({ ok: false, error: 'No metadata published' }, 404, 600);
+      if (r.status === 404) return keepM(json({ ok: false, error: 'No metadata published' }, 404, 600));
       const buf = await r.arrayBuffer(); if (!r.ok || buf.byteLength > 8192) return json({ ok: false, error: 'Metadata unavailable' }, 502);
       let m; try { m = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(buf)); } catch { return json({ ok: false, error: 'Invalid metadata' }, 422, 600); }
       const c = canonicalMetadata(m); if (!c || metadataHash(c) !== h) return json({ ok: false, error: 'Metadata did not verify' }, 422, 600);
       const maxPx = c.kind === 'nft' ? 2048 : 512, img = c.image && c.image.width <= maxPx && c.image.height <= maxPx && c.image.bytes <= 4 * 1024 * 1024 ? { hash: c.image.hash, width: c.image.width, height: c.image.height, bytes: c.image.bytes } : null;
-      return json({ ok: true, checked: true, kind: c.kind, name: c.name, symbol: c.symbol ?? null, image: img }, 200, 86400);
+      return keepM(json({ ok: true, checked: true, kind: c.kind, name: c.name, symbol: c.symbol ?? null, image: img }, 200, 86400));
     }
     const w = +u.searchParams.get('w'), ht = +u.searchParams.get('ht'), b = +u.searchParams.get('b');
     if (![w, ht, b].every(v => Number.isSafeInteger(v) && v > 0) || w > 2048 || ht > 2048 || b > 4 * 1024 * 1024) return new Response('Bad request', { status: 400 });
-    const q = `h=${h}&w=${w}&ht=${ht}&b=${b}`, cacheKey = new Request(`${u.origin}/api/nft/image?${q}`);
+    const t = u.searchParams.has('t') ? +u.searchParams.get('t') : 0; if (t && t !== 256) return new Response('Bad request', { status: 400 });
+    const q = `h=${h}&w=${w}&ht=${ht}&b=${b}${t ? '&t=' + t : ''}`, cacheKey = new Request(`${u.origin}/api/nft/image?${q}`);
     const NOT_FOUND = () => new Response('Not found', { status: 404, headers: { 'cache-control': 'public, max-age=600' } });
     const serve = buf => new Response(buf, { status: 200, headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=604800, immutable', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" } });
     const shape = p => { if (p.length !== b || p.length < 24 || ![137, 80, 78, 71, 13, 10, 26, 10].every((x, i) => p[i] === x) || String.fromCharCode(...p.subarray(12, 16)) !== 'IHDR') return false; const dv = new DataView(p.buffer, p.byteOffset, p.byteLength); return dv.getUint32(16) === w && dv.getUint32(20) === ht; };
@@ -678,7 +718,10 @@ export async function nftMediaApi(u, remoteFetch, env = {}, rawFetch = remoteFet
       try {
         const r = await rawFetch(`${gw}/v1/nftimage?${q}`, { headers: { authorization: 'Bearer ' + env.GATEWAY_KEY, accept: 'image/png' }, signal: AbortSignal.timeout(20000), redirect: 'manual' });
         if (r.status === 404) return NOT_FOUND();
-        if (r.ok && (r.headers.get('content-type') || '').startsWith('image/png')) { const buf = await r.arrayBuffer(); if (!shape(new Uint8Array(buf))) return NOT_FOUND(); return keep(serve(buf)); }
+        if (r.ok && (r.headers.get('content-type') || '').startsWith('image/png')) { const buf = await r.arrayBuffer(), pb = new Uint8Array(buf);
+          const small = () => { if (!t || r.headers.get('x-p1w-thumb') !== String(t) || pb.length >= b || pb.length < 24 || ![137, 80, 78, 71, 13, 10, 26, 10].every((x, i) => pb[i] === x) || String.fromCharCode(...pb.subarray(12, 16)) !== 'IHDR') return false;
+            const dv = new DataView(buf), tw = dv.getUint32(16), th = dv.getUint32(20); return tw >= 1 && th >= 1 && Math.max(tw, th) <= t && Math.abs(tw * ht - th * w) <= Math.max(w, ht); };
+          if (!shape(pb) && !small()) return NOT_FOUND(); return keep(serve(buf)); }
       } catch {  }
     }
     if (b > SELF_CHECK_BYTES) return json({ ok: false, error: 'Artwork unavailable right now' }, 503);
@@ -689,6 +732,23 @@ export async function nftMediaApi(u, remoteFetch, env = {}, rawFetch = remoteFet
   } catch { return json({ ok: false, error: 'Artwork unavailable' }, 503); }
 }
 
+async function socialAvatar(u, env, rawFetch, cache) {
+  const h = u.searchParams.get('h') || ''; if (!/^[A-Za-z0-9_]{1,15}$/.test(h) || [...u.searchParams.keys()].length !== 1) return new Response('Bad request', { status: 400 });
+  const key = new Request(`${u.origin}/api/social/avatar?h=${h.toLowerCase()}`);
+  if (cache) { try { const hit = await cache.match(key); if (hit) return hit; } catch {} }
+  const gw = gatewayUrl(env); if (!gw || !env.GATEWAY_KEY) return new Response('Not found', { status: 404 });
+  try {
+    const r = await rawFetch(`${gw}/v1/socialavatar?h=${h}`, { headers: { authorization: 'Bearer ' + env.GATEWAY_KEY }, signal: AbortSignal.timeout(12000), redirect: 'manual' });
+    const type = r.headers.get('content-type') || ''; if (!r.ok || !/^image\/(jpeg|png)$/.test(type)) return new Response('Not found', { status: 404, headers: { 'cache-control': 'public, max-age=600' } });
+    const buf = new Uint8Array(await r.arrayBuffer()); const ok = buf.length > 64 && buf.length <= 300000 && ((buf[0] === 0xff && buf[1] === 0xd8) || (buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4e && buf[3] === 0x47));
+    if (!ok) return new Response('Not found', { status: 404 });
+    const res = new Response(buf, { status: 200, headers: { 'content-type': type, 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff', 'content-security-policy': "default-src 'none'" } });
+    if (cache) { try { await cache.put(key, res.clone()); } catch {} } return res;
+  } catch { return new Response('Not found', { status: 404 }); }
+}
+
+let nodeCheck = { at: 0, rig: null, second: null };
+export const nodeVersions = () => ({ rig: nodeCheck.rig, second: nodeCheck.second, agree: !(nodeCheck.rig && nodeCheck.second && nodeCheck.rig !== nodeCheck.second) });
 export function withSecondGateway(env, remoteFetch) {
   const ok = u => typeof u === 'string' && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(u);
   if (!ok(env.GATEWAY_URL) || !ok(env.GATEWAY_URL_2) || !env.GATEWAY_KEY_2 || env.GATEWAY_URL_2 === env.GATEWAY_URL) return remoteFetch;
@@ -702,14 +762,24 @@ export function withSecondGateway(env, remoteFetch) {
       return mark(await remoteFetch(url2, { ...init, headers: headers2, signal: AbortSignal.timeout(25000) }), 'second');
     }
     const name = (u.slice(env.GATEWAY_URL.length + 4).match(/^[a-z]+/) || [''])[0];
+    if (name === 'status' && Date.now() - nodeCheck.at > 300_000) {
+      nodeCheck.at = Date.now();
+      const ver = (target, opts) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 3000);
+        return remoteFetch(target, { ...opts, signal: c.signal }).then(r => r.json()).then(j => (typeof j?.gatewayVersion === 'string' ? j.gatewayVersion.slice(0, 20) : null), () => null).finally(() => clearTimeout(t)); };
+      Promise.all([ver(url, init), ver(url2, { ...init, headers: headers2 })]).then(([a, b]) => { nodeCheck = { ...nodeCheck, rig: a, second: b }; }, () => {});
+    }
+    if (nodeCheck.rig && nodeCheck.second && nodeCheck.rig !== nodeCheck.second) {
+      try { const r = await remoteFetch(url, { ...init, signal: AbortSignal.timeout(name === 'status' ? 3000 : 6000) }); if (good(r)) return mark(r, 'rig'); } catch {}
+      return mark(await remoteFetch(url2, { ...init, headers: headers2, signal: AbortSignal.timeout(6000) }), 'second');
+    }
     const cap = ['status', 'blocks', 'block', 'tx', 'txs', 'address', 'holdings', 'mempool', 'network', 'price', 'health'].includes(name) ? 3000 : 6000;
     const ctl = [new AbortController(), new AbortController()];
     const one = (i, target, opts, who) => { const t = setTimeout(() => ctl[i].abort(), cap);
-      return remoteFetch(target, { ...opts, signal: ctl[i].signal }).then(r => { clearTimeout(t); if (!good(r)) throw new Error('bad'); return { r, who, i }; }, e => { clearTimeout(t); throw e; }); };
+      return remoteFetch(target, { ...opts, signal: ctl[i].signal }).then(r => { clearTimeout(t); if (!good(r) || r.status === 404) throw Object.assign(new Error('bad'), { r: r.status === 404 ? r : null, r5: r.status >= 500 && (r.headers.get('content-type') || '').includes('json') ? r : null, who }); return { r, who, i }; }, e => { clearTimeout(t); throw e; }); };
     try {
       const w = await Promise.any([one(0, url, init, 'rig'), one(1, url2, { ...init, headers: headers2 }, 'second')]);
       ctl[1 - w.i].abort(); return mark(w.r, w.who);
-    } catch { throw new TypeError('Both node gateways are slow or offline'); }
+    } catch (e) { const errs = e?.errors || [], nf = errs.find(x => x?.r) || errs.find(x => x?.r5); if (nf) return mark(nf.r || nf.r5, nf.who); throw new TypeError('Both node gateways are slow or offline'); }
   };
 }
 export const CHAIN_RPC_METHODS = new Set(['getTx', 'getBlock', 'getChainInfo', 'getMempoolEntry', 'getSlotsByOwner', 'getSlotHints', 'getSlotProof', 'getHeaderByHeight', 'getHistoryStepTerminal', 'submitTxIntent']);
@@ -793,6 +863,13 @@ export async function walletLinkApi(request, u, env, rawFetch) {
   if (request.method !== (get ? 'GET' : 'POST')) return json({ ok: false, error: 'Method not allowed' }, 405);
   const sameOrigin = request.headers.get('sec-fetch-site') === 'same-origin';
   if ((op === 'open' || op === 'close') ? !sameOrigin : !sameSiteOrApp(request)) return json({ ok: false, error: 'Same-origin requests only' }, 403);
+  if (op === 'open') {
+    const o = request.headers.get('origin') || '', here = new URL(request.url); let page = '';
+    const own = here.protocol === 'http:' && here.hostname === 'localhost' && /^http:\/\/(127\.0\.0\.1|localhost):\d{2,5}$/.test(o) ? o : here.origin;
+    try { const r = new URL(request.headers.get('referer') || ''); if (r.origin === own) page = r.pathname; } catch {}
+    if (o !== own || !['cors', 'same-origin'].includes(request.headers.get('sec-fetch-mode')) || request.headers.get('sec-fetch-dest') !== 'empty' || !['/connect.html', '/connect'].includes(page))
+      return json({ ok: false, error: 'Wallet links open only from the wallet window on this site.' }, 403);
+  }
   const gw = typeof env.GATEWAY_URL === 'string' && /^https:\/\/[a-z0-9.-]+(:\d+)?$/i.test(env.GATEWAY_URL) ? env.GATEWAY_URL : (typeof env.GATEWAY_URL_DEV === 'string' && /^http:\/\/127\.0\.0\.1:\d{2,5}$/.test(env.GATEWAY_URL_DEV) ? env.GATEWAY_URL_DEV : null);
   if (!gw || !env.GATEWAY_KEY) return json({ ok: false, error: 'Wallet linking is not available right now.' }, 503);
   let target = `${gw}/v1/wallet-link/${op}`, body;
@@ -825,21 +902,31 @@ export async function walletLinkApi(request, u, env, rawFetch) {
   }
   const res = answers.find(a => a.status < 500 && a.status !== 404) || answers.find(a => a.status >= 500) || answers[0];
   const out = res.out;
-  if (out && typeof out === 'object' && ['B', 'C'].includes(requestRegion(request))) { out.tradeOff = true; out.tradeOffText = requestRegion(request) === 'C' ? "Trading isn't available in your state yet." : "Trading isn't available in your region."; }
+  if (out && typeof out === 'object') { const off = await tradeOff(request, env); if (off) { out.tradeOff = true; out.tradeOffText = off; } }
   return json(out, res.status);
+}
+export async function liveTradesApi(request, env, remoteFetch) {
+  if (request.method !== 'GET') return json({ ok: false, error: 'Method not allowed' }, 405);
+  const gw = gatewayUrl(env); if (!gw || !env.GATEWAY_KEY) return json({ ok: false, error: 'Live trades are unavailable' }, 503);
+  try {
+    const r = await remoteFetch(`${gw}/v1/noidusdt/stream`, { method: 'GET', headers: { authorization: 'Bearer ' + env.GATEWAY_KEY, 'user-agent': 'Parano1dWorld-Site/2.5.3', accept: 'text/event-stream' }, redirect: 'manual', signal: request.signal });
+    if (r.status !== 200 || !/^text\/event-stream/i.test(r.headers.get('content-type') || '') || !r.body) { await r.body?.cancel(); return json({ ok: false, error: 'Live trades are unavailable' }, 503); }
+    return new Response(r.body, { status: 200, headers: { ...SECURITY_HEADERS, 'content-security-policy': API_CSP, 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store, no-transform', 'x-accel-buffering': 'no' } });
+  } catch { return json({ ok: false, error: 'Live trades are unavailable' }, 503); }
 }
 export async function handleApi(request, env = {}, remoteFetch = fetch, cache = null) {
   const rawFetch = remoteFetch;
   remoteFetch = withSecondGateway(env, remoteFetch);
   { const p = new URL(request.url).pathname, lim = API_LIMITS.find(l => l.re.test(p));
     if (lim && await rateLimited(request, lim.bucket, lim.n, globalThis.caches?.default, lim.block)) return new Response(JSON.stringify({ ok: false, error: lim.bucket === 'pair' ? 'Too many pairing attempts. Wait 10 minutes and try again.' : 'Too many requests. Wait a few minutes and try again.' }), { status: 429, headers: { ...SECURITY_HEADERS, 'content-security-policy': API_CSP, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'retry-after': String(lim.block || 60) } }); }
+  if (new URL(request.url).pathname === '/api/explorer/noidusdt-stream') return liveTradesApi(request, env, rawFetch);
   if (new URL(request.url).pathname === '/api/chain-rpc') return chainRpcApi(request, env, rawFetch);
   if (new URL(request.url).pathname === '/api/wallet/crosscheck') return crossCheckApi(request, new URL(request.url), env, rawFetch);
   if (new URL(request.url).pathname.startsWith('/api/rig/')) return rigApi(request, new URL(request.url), env, remoteFetch);
   if (['/api/chat/send', '/api/chat/inbox'].includes(new URL(request.url).pathname)) return privateChatApi(request, new URL(request.url), remoteFetch);
   if (new URL(request.url).pathname === '/api/count') return countApi(request, env, remoteFetch);
-  if (new URL(request.url).pathname === '/api/region') { const k = requestRegion(request);
-    return new Response(JSON.stringify({ ok: true, trade: !k, message: k === 'C' ? "Trading isn't available in your state yet." : k ? "Trading isn't available in your region." : '' }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff' } }); }
+  if (new URL(request.url).pathname === '/api/region') { const off = await tradeOff(request, env);
+    return new Response(JSON.stringify({ ok: true, trade: !off, message: off || '' }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store, private', 'x-content-type-options': 'nosniff' } }); }
   if (/^\/api\/wallet-link\/(open|info|send|recv|close)$/.test(new URL(request.url).pathname)) return walletLinkApi(request, new URL(request.url), env, rawFetch);
   { const p = new URL(request.url).pathname; if (!COMMERCE_LIVE && env?.P1W_SANDBOX !== '1' && (p.startsWith('/api/stores/') || (p.startsWith('/api/store/') && !['/api/store/order-status', '/api/store/credit-balance'].includes(p)))) return json({ ok: false, closed: true, error: 'Not open yet.' }, 200); }
   if (new URL(request.url).pathname.startsWith('/api/store/')) return storeApi(request, new URL(request.url), env, remoteFetch);
@@ -853,6 +940,7 @@ export async function handleApi(request, env = {}, remoteFetch = fetch, cache = 
   const u = new URL(request.url);
   if (u.pathname.startsWith('/api/explorer/')) return explorerApi(u, env, remoteFetch, request);
   if (u.pathname === '/api/nft/meta' || u.pathname === '/api/nft/image') return nftMediaApi(u, remoteFetch, env, rawFetch, cache);
+  if (u.pathname === '/api/social/avatar') return socialAvatar(u, env, rawFetch, cache);
   if (u.pathname === '/api/game/order') return gameOrderApi(u, env, remoteFetch);
   if (u.pathname === '/api/ecosystem') return ecosystemApi(remoteFetch, cache);
   if (u.pathname === '/api/chat/translate') return json({ ok: false, error: 'Translation happens on your device only' }, 410);
@@ -896,9 +984,26 @@ export async function appIds(env, url) {
 export const aasa = ids => { const wl = Array.isArray(ids.appleWalletLink) ? ids.appleWalletLink.filter(x => ids.apple.includes(x)) : [];
   const shared = [{ '/': '/mining/pair/*', comment: 'rig pairing QR (path form)' }, { '/': '/', '#': 'Mining/pair/*', comment: 'rig pairing QR (current fragment form)' },
     { '/': '/gift/*', comment: 'gift card link (card in the fragment)' }, { '/': '/', '#': 'Claim*', comment: 'older gift card links' }];
-  const link = { '/': '/walletlink', comment: 'Wallet Link: a website connecting to this wallet (link in the fragment)' };
+  const link = [{ '/': '/walletlink', comment: 'Wallet Link: a website connecting to this wallet (link in the fragment)' }, { '/': '/walletlink/*', comment: 'Wallet Link (path form)' }];
   const others = ids.apple.filter(x => !wl.includes(x));
-  return JSON.stringify({ applinks: { details: [...(wl.length ? [{ appIDs: wl, components: [link, ...shared] }] : []), ...(others.length ? [{ appIDs: others, components: shared }] : [])] } }); };
+  return JSON.stringify({ applinks: { details: [...(wl.length ? [{ appIDs: wl, components: [...link, ...shared] }] : []), ...(others.length ? [{ appIDs: others, components: shared }] : [])] } }); };
+export const aasaGo = ids => { const wl = (Array.isArray(ids.appleWalletLink) ? ids.appleWalletLink : []).filter(x => ids.apple.includes(x) && !/\.internal$/.test(x));
+  return JSON.stringify({ applinks: { details: wl.length ? [{ appIDs: wl, components: [{ '/': '/walletlink', comment: 'Wallet Link one-tap link (link in the fragment)' }, { '/': '/walletlink/*', comment: 'Wallet Link (path form)' }] }] : [] } }); };
+const GO_ASSET = /^\/(style\.css|theme-(?:ios|cyber|world|terminal)\.css|js\/go-walletlink\.js|parano1d-emblem\.png|favicon(?:-16|-32)?\.(?:png|ico)|apple-touch-icon\.png|app-links\/ids\.json)$/;
+export async function goHost(request, env, u) {
+  const json = (body, status = 200) => new Response(body, { status, headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' } });
+  if (u.pathname === '/.well-known/apple-app-site-association') { const ids = await appIds(env, request.url); return ids ? json(aasaGo(ids)) : new Response('Not found', { status: 404 }); }
+  if (u.pathname === '/.well-known/assetlinks.json') { const l = assetLinks(env, await appIds(env, request.url)); return l.length ? json(JSON.stringify(l)) : new Response('Not found', { status: 404 }); }
+  if (request.method !== 'GET' && request.method !== 'HEAD') return withSecurityHeaders(new Response('Method not allowed', { status: 405 }), u.pathname);
+  if (u.pathname === '/walletlink' || u.pathname.startsWith('/walletlink/')) {
+    let res = await env.ASSETS.fetch(new Request(new URL('/go-walletlink', u.origin), { method: request.method, headers: request.headers }));
+    const loc = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
+    if (loc) res = await env.ASSETS.fetch(new Request(new URL(loc, u.origin), { method: request.method, headers: request.headers }));
+    const r = withSecurityHeaders(res, '/go-walletlink.html'); r.headers.set('cache-control', 'no-store'); return r;
+  }
+  if (GO_ASSET.test(u.pathname)) return withSecurityHeaders(await env.ASSETS.fetch(request), u.pathname);
+  return new Response(null, { status: 302, headers: { location: 'https://parano1dworld.com/', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer' } });
+}
 const FP = /^[0-9A-F]{2}(:[0-9A-F]{2}){31}$/;
 export function assetLinks(env, ids) {
   if (!ids) return [];
@@ -917,6 +1022,52 @@ export function requestRegion(request) {
   if (r && REGION_C.regions.includes(r)) return 'C';
   return null;
 }
+export const FEATURES_KEYS = ['08ecdfba93da254899c2e45e5b873b71139fe9a764f12a9bd3320cc5eeb1dec2'];
+export const FEATURES_KV_KEY = 'p1w-features.json';
+export const TRADE_OFF_MSG = "Trading isn't available in your region right now. Your wallet, sending and receiving still work.";
+const FEAT_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/;
+export function canonicalJson(v) {
+  if (Array.isArray(v)) return '[' + v.map(canonicalJson).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canonicalJson(v[k])).join(',') + '}';
+  return JSON.stringify(v);
+}
+const exactKeys = (o, keys) => o && typeof o === 'object' && !Array.isArray(o) && Object.keys(o).length === keys.length && keys.every(k => Object.hasOwn(o, k));
+const codeList = (a, max) => Array.isArray(a) && a.length <= max && a.every(x => typeof x === 'string' && /^[A-Z]{2}$/.test(x)) && new Set(a).size === a.length;
+export function parseFeatures(text) {
+  if (typeof text !== 'string' || text.length > 8192) return null;
+  let f; try { f = JSON.parse(text); } catch { return null; }
+  if (!exactKeys(f, ['v', 'issued', 'expires', 'trading', 'sig']) || f.v !== 1 || !FEAT_TIME.test(f.issued) || !FEAT_TIME.test(f.expires)) return null;
+  const i = Date.parse(f.issued), e = Date.parse(f.expires); if (!Number.isFinite(i) || !Number.isFinite(e) || e <= i) return null;
+  const t = f.trading; if (!exactKeys(t, ['global', 'off_countries', 'off_us_states']) || !['on', 'off'].includes(t.global) || !codeList(t.off_countries, 250) || !codeList(t.off_us_states, 60)) return null;
+  if (typeof f.sig !== 'string' || !/^[0-9a-f]{128}$/.test(f.sig)) return null;
+  return f;
+}
+const hexBytes = h => new Uint8Array(h.match(/../g).map(x => parseInt(x, 16)));
+export async function verifyFeatures(f, keys = FEATURES_KEYS) {
+  const { sig, ...rest } = f, msg = new TextEncoder().encode(canonicalJson(rest));
+  for (const k of keys) { if (!/^[0-9a-f]{64}$/.test(k)) continue;
+    try { const key = await crypto.subtle.importKey('raw', hexBytes(k), { name: 'Ed25519' }, false, ['verify']); if (await crypto.subtle.verify({ name: 'Ed25519' }, key, hexBytes(sig), msg)) return true; } catch {} }
+  return false;
+}
+let featCache = { at: -Infinity, text: null, rules: null }, featIssued = '';
+export function resetFeaturesCache() { featCache = { at: -Infinity, text: null, rules: null }; featIssued = ''; }
+export async function signedFeatures(env, keys = FEATURES_KEYS, now = Date.now()) {
+  if (now - featCache.at < 60e3) return featCache.rules ? featCache : null;
+  featCache.at = now;
+  let text = null; try { text = env?.FEATURES_KV ? await env.FEATURES_KV.get(FEATURES_KV_KEY) : null; } catch {}
+  const f = parseFeatures(text);
+  if (!f || Date.parse(f.issued) > now + 864e5 || (featIssued && f.issued < featIssued) || !(await verifyFeatures(f, keys))) return featCache.rules ? featCache : null;
+  featIssued = f.issued; featCache = { at: now, text, rules: f.trading };
+  return featCache;
+}
+export async function tradeOff(request, env, keys = FEATURES_KEYS) {
+  const k = requestRegion(request); if (k === 'A') return TRADE_OFF_MSG;
+  const got = await signedFeatures(env, keys);
+  if (!got) return k ? TRADE_OFF_MSG : null;
+  const t = got.rules, cf = request?.cf || {}, c = String(cf.country || '').toUpperCase(), st = String(cf.regionCode || '').toUpperCase().replace(/^[A-Z]{2}-/, '');
+  if (t.global === 'off' || t.off_countries.includes(c) || (c === 'US' && st && t.off_us_states.includes(st))) return TRADE_OFF_MSG;
+  return null;
+}
 const REGION_A_PAGE = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Not available</title><h1>Not available in your region</h1><p>Parano1d World can\'t be used from this location.</p></html>';
 export function regionRefusal(request) {
   const k = requestRegion(request); if (k !== 'A') return null;
@@ -924,6 +1075,65 @@ export function regionRefusal(request) {
   return api ? new Response(JSON.stringify({ ok: false, region: 'A', error: 'Not available in your region.' }), { status: 451, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
     : new Response(REGION_A_PAGE, { status: 451, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': "default-src 'none'" } });
 }
+const BIG_DOWNLOAD = /^\/downloads\/desktop\/(Parano1d-World-Wallet-Mac-(?:AppleSilicon|Intel)\.dmg)$/;
+export async function bigDownload(request, env, u, name) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
+  let man = null;
+  try { const r = await env.ASSETS.fetch(new Request(new URL('/downloads/desktop/pieces.json', u.origin))); man = r.ok ? (await r.json())?.[name] : null; } catch {}
+  if (!man || !Number.isSafeInteger(man.size) || man.size < 1 || !Number.isSafeInteger(man.pieces) || man.pieces < 1 || man.pieces > 64 || man.pieceBytes !== 16777216 || !/^[0-9a-f]{64}$/.test(man.sha256 || ''))
+    return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+  const size = man.size, P = man.pieceBytes; let start = 0, end = size - 1, status = 200;
+  const rg = request.headers.get('range');
+  if (rg) { const m = /^bytes=(\d{0,15})-(\d{0,15})$/.exec(rg.trim());
+    if (!m || (m[1] === '' && m[2] === '')) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
+    if (m[1] === '') { start = Math.max(0, size - Number(m[2])); } else { start = Number(m[1]); end = m[2] === '' ? size - 1 : Math.min(Number(m[2]), size - 1); }
+    if (start > end || start >= size) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${size}` } });
+    status = 206; }
+  const headers = { 'content-type': 'application/x-apple-diskimage', 'content-length': String(end - start + 1), 'accept-ranges': 'bytes', 'content-disposition': `attachment; filename="${name}"`,
+    'cache-control': 'public, max-age=3600', etag: `"${man.sha256}"`, 'x-content-type-options': 'nosniff', ...(status === 206 ? { 'content-range': `bytes ${start}-${end}/${size}` } : {}) };
+  if (request.method === 'HEAD') return new Response(null, { status, headers });
+  const { readable, writable } = new TransformStream(), first = Math.floor(start / P), last = Math.floor(end / P);
+  (async () => { const w = writable.getWriter();
+    try { for (let i = first; i <= last; i++) {
+        const r = await env.ASSETS.fetch(new Request(new URL(`/downloads/desktop/${name}.part${i + 1}`, u.origin), { headers: { 'accept-encoding': 'identity' } }));
+        if (!r.ok) throw new Error('piece missing'); const buf = new Uint8Array(await r.arrayBuffer());
+        if (buf.length !== (i === man.pieces - 1 ? size - i * P : P)) throw new Error('piece size');
+        await w.write(buf.subarray(i === first ? start - i * P : 0, i === last ? end - i * P + 1 : buf.length)); }
+      await w.close(); } catch { try { await w.abort(); } catch {} } })();
+  return new Response(readable, { status, headers });
+}
+
+export const TRANSLATE_PINS = {"00ab7b969156f6c948be59dad4755e47a24eeb31aa39f02f1de7bce43081cc2a":17141051,"0157ed1162dd5a7a0fc6a3cc86014ec21cb47a8febf77164df24d8921270bb29":17141051,"04fa6044593a404c2aa02b3096f203880852df6f8f41e5eb966ed9f2b4366737":31561787,"0655d05ccaf3cd2a01f910ef542455b7b14e66d96f6c95889079b9ca1ee168cf":3951884,"06dbab3baa3bbceab746bc6a3bba807878f38536382c03acddf59d3edf3b5d94":31561787,"0700d6d70b30490e68ff9deca0b45b80310745b491855bde3a13e1692d0cbce1":4713616,"0780a1659ef460864ba92da6d58ca6f9056fb8ec8be507c189aeb25ce23e429f":4234572,"07892fd2544ee79dcb643615d8f2debb9793fae16842e87c328e27a3dd26a770":31561787,"0a43c3716156061494d995d0c88113e789f8d919e0c88a15bc1ad360e0482a8c":17141051,"0aa4571ede6f68db2f14d2662875b4d2e6323aeccd75e3b4377ab9072a22db70":17141051,"0aee91790894458f5d367551f6edcd4c9cb97852c34f221bcbf9f4701ebcf0cd":43849787,"0c29a5776a42ccb68f7969f41e64c0cd7a16ff00a5bfed0ed2809039febc202e":31561787,"0c42f56edca74b3f732a74c64553c47d0005b50cf095f43024601985fab5d461":31561787,"0f2c8bc7f13ecb9b89459e8fd9af6d8736e0f6b1c8f8a80f747fcdc030d0a588":17141051,"0fe41f8efab57c8f763d82af523f0219f5e4b90d559abccb4bf0c51d6af16660":31561635,"0ffc5569d7f400f03539c5fc3e28ff35f1d0381eba0ec866c44aef0c26f3ce5e":896168,"113b98460468360cca68c042e1cddf49c4e1931cbb975ed04349c9a3bd607010":4945796,"14c1d9e92918e8d04cb0ed351ae386c3b5d5c62a6dc601d9515f4c7e6c2a3a56":17141051,"1520f77c2f1c703b6148e4452b376ac28aec1e63c467eedec8a986864827ce8c":31561787,"15f997bc0d13808b0b0fbd0786e684a3c8a52adcd8071844b76123fdacbf2b90":31561787,"1686f94838ace314719e945606a09a66dafd40847dd3fd352ad3f7a969aac62f":17141051,"17a5ddc86e24f62c04aa15272930275812b5c1674bec50a877528680d5834d2d":17141051,"18116817fcd3d24dcdfd97cb57e9e60472800dae3b8a007f6f36d61d645f699c":4597684,"184cb5cda528eeefc0f75f5d0035d787b71d74af135e3c5608d01ae02ecfb920":31561787,"18577a7ded6b9957c948f2a384683f7ce09def42336c8141eee7ba86b79e2c8e":4913324,"18682fa6aa1c1b2f78a6fcbcb354755094d623e65436ef7821720c5213e11a49":17141051,"19981e67e5359fef1cd6c08a868a42c17b010f1c62bfbf48037d7be55c0e2756":941727,"19e5bfef380a0fd796c335f69776c6d86eba28aed13d5ca8ff5fee2b78e32d2d":3452416,"1b008e03e1de8894a33e534ac6fdf6222ec8fc8c13fb8b5c8485fdcb1a2e77ee":4952652,"1c4640765e806d905cdc4f51158f6f869c78709b9e8a43070877965fa13c160e":4645680,"1c72b740ab793cdc3a8f16913dd6b4e806c77421077dd2d85edeb7be38418598":1410063,"1d41f1f6b67a8c29fa3aabbc7758b766bdd9acdbeec7d1277ab60c8e492c8b7a":1065180,"1d7855f91c3e2b8ef79fbea62707d46ceb8a1ad01834ef6dd500f32a7006cc2c":31561787,"1dbe32811a6f1324bfdd9a0e0fd919730044ee79b59f24b3f36f3e07c69a06ed":1009482,"1ef575be54a310eeace84c52e609f2a8c292f3c4b170376ee6ee3524c0c30316":4371896,"2000f182efa8ce5f69bc3f9e574666b5bc2c0af684eedd32f69d15aa9021ea85":821612,"2190798297bc12505f917189defcf451ab5bd2e815bc05df244dc291dc2ae63b":3428300,"21b70978ce2f3b4da7a06b5de86a09abe3acd30b9eee1b2ebb3582b9bad790bf":31561787,"21d16602a6b21738d2f750e918bc369b01d83e3d11d4ad1f9ce0a9c99599f50c":31561787,"2266df70492162a249ab1c0154f929bd6098b246544c666c1a0d5a24dde7d2ea":803694,"22b91a4436d70b91ab8777c677252ab5fae2bc284d71f977df5206c110e3444c":751671,"23eb1743070efac5a447f4f72aafda69b1985af272cece85a2f0bb08e6fcdeef":802367,"248f47568788ecc351da7e5e07064d4153b4f71e011364ae2c931ffeec4d1cc2":31561787,"24be4dacbcb080e4dba5cd025fbb90113de346dcb49930520f49fed484ac2d1f":842549,"2585ed98d3af0bc949865aedeb390493d591f56870814376e73e4144c41ed059":4372936,"259c60582f49449c226a6e5a369481c68322013f367e459e54c595686c05d4d8":3488368,"2685d8b6530be92a4db4cc61f15a097eb114552be15cb6c1699e9d2d99d24470":4634492,"26e95a87f87e4b0fa9a35524cf9fea691204504453877ba4ac81ccc66af1488c":3490092,"27575113fffad6c45a0bad36bd1823c4f319ed30f65ec134815b67bdae0d9f8d":31561787,"27e8cb59d07bc1043a4b61ad7e15c2ce7b4c6aedc54cfe02514b4ad606f7c649":4534544,"28621d3797a945ca0112c872640686586e77957b5421b0ef95886806b09d8874":3007680,"29ba32235778da3e38cfeb0d7f36eaf8dc37c961ff8651d86f7cae7e29e97d88":17141051,"2a18d88a7365ae7f6cd5786877f483ce17fb89e15c66d2bb0f38e55ff669393c":4484400,"2a690fbcd1b79bc9b99c43d582252720e0900245c82ecc813c8eb05cf063fd0c":800832,"2b7194817c5dd9225ca90c0d908cc92e1d6d1f45625781a5feb037ac568d6a61":3139692,"2c1ace24220c905404bbb1de14bfeda8a391ef8d6c56f3b193a9d3e340d99b12":17141051,"2c969b069b3d230feddd17db2d74eb658a9b33b960d2d40adbca5496c9784e85":4295860,"2e7b8bc9d2569d8b4ae244e964cdc343a0aa3735cc83ecb664be84a37cb45f48":17141051,"2eb77117d9997984fe700c386126865a6ca951fcfb78b3c29b2921a6a770d63a":4940884,"2ece21b28dd7022d36127d17423a74dabf544787dfc1cf614f7b565f93a4a1d3":815353,"320561e2cef014a6d626a64822add3a387c91f609f23ea3b7f421d194075c14c":817335,"32b5e0df493671a223cb5cb32430181cbb7fe6b5562c91dbc3d35410d37e5ff6":3914120,"33b71965ab9c9c533c63444551c9483e811dd540e75e4cfe21d062a83a60b72f":31561787,"36bdc87f8d500861a5d286ebd3ea58df530da87e31b8a233f5e9c46c300c281d":31561787,"3a071ed3d982f6eb6ee116b84067bf70041e4229e43ea65ecb6d7c2796e8851b":3910184,"3a40b2175a114f3ca0ee5501c12e9636ef46f282304b041001f282baf4a5bc6f":2746824,"3a603e20bfe1be86071913f9e23ab5129075bc0a8490151020ac4821e4f17302":43977787,"3a7661a7f5c811c83f05f53008083b042fea0334fc6044ca1fda4982a8d48453":4487056,"3aba0be842bd4c192659c781e6fdce8eb9b2b1fff29a40d22f75da369d59f46f":3261300,"3b1c399511c01c84c36fae5c0524df44096288efdc8236e182b5c97d7ad2244c":31561787,"3b3d9f8f3a034d98d0a476f1794fa79c01e4e98a967ceb6777a66ba2d03ec1e1":827144,"3d6961462ffa711413d513624d7e6399b3560c2b0994daa73b0a45699e657af8":17141051,"3e6f7c2c2425d10824797270b382bee718ff34af2cab9308841c82ca46dc6f20":31561787,"3ef0211d4ae6db21440892f180f2019fe2bfc110a330ffa9d2eca9665e4f2bc5":812724,"41d0828d103a07e0608c604102ba4418fcb06e82b3742c1abc6d3ec343673e93":1056424,"427c88732cb93b28d2a947cace79f62aabceb7d6f4438516e85994b14a73b68e":4636028,"456ad3952bcc59d208c76baba4dcef340ee4239416bd760d6fec27f9a16228f8":17141051,"459626236a49158aa555facd23e5f594e2f8416f4ebad32e0548af94c5b1ae0c":31561787,"45f5d413b9208c5f24340ab0e20a63604a572784d289baa2d788deea946f79a2":845177,"476d9731a1fd44811466abf2292523f11eaad57f0fb7a5cd30391e7720c7071a":4628048,"477d9ff69eaaf692e9c87b5bad681748f56da2f81b0dd393665c90f5d6f7d55e":31561787,"4828cb060bd4375f8aabb85fed39c18aca52b738838394546f2ddbf707a6f28e":3896420,"48304e0f0e30cd69a0d50f0fc61ba6ac2d75f86bab70d7ee59f7af14099e2e28":843115,"4915518d1699fb72c390603605d3ead9fb87a8c2f70092089a27df22a7c540d0":31561787,"4927d2bed702141b4ddd8a5e7034b27fb17312fdb7e3cc5f455ccf2e2f6670e0":3837564,"49e8d3bd794b098047f7b177d9d0e6d3e49ac798c2b75bc132149cb46c5bfbfd":17141051,"4a37286742244a130548b79823c9707bc0e56f373361e2cb56402f82e862c2b0":2532960,"4a5e5827788060f1d718a8132b69440929387514a045796e9b77f935db68c055":6506248,"4aed7734152ae0045d1a69ae49c86cfda18f53c61f90e95e1d1de1c7c7c3b033":31561787,"4b0ce319e7c8f7e1836ce18cb6522c83268e8cff54f2a7f5dcef270250a44475":17141051,"4b45f14dbea40d368093a13563fc1ca48457ee70c1291c82b206f3baff210081":4627200,"4bafad5fcc0e771ed82233d1e99d69dcb96487b430702f7e688615c8a61f3df4":922482,"4be647536631440bdf68c59d3de5720d8e87a482e0493ff41767488b4df1731d":3738856,"4d91839726b960e70b6d05c53d0cffd16262832b1c0e1ea99d66f412dcc6a239":2774540,"4dd6a91feff71e745395dcc0d52f885848ca0d843d5f70628ca51b3be1b70b45":922077,"4e5accc141373565ddc8fa1565bceaa8d0c3482a82cab8131c719ebcc6c2157c":43849787,"4e9cc10e8ff4a4ed64fc90b45835385690e55f49b40e8efe471597d2e3a9cd24":796159,"508bce64a8bc906a99043ad2f4855b4662e06f8827c1c6a75ab83181b4f17f81":3739880,"5157bf2e08eeac7b98703bf50a14653eab84607bb707a00db81585f61c814a6c":827023,"51b4ee3f828d10015464523d0b4f5a6c086b0b2a9bde716a581001cf6c260366":860035,"525f412f0d210536c2933c78ae395fa0bf2b5ee6cc5dda61ebc2e79410ebaee4":9348172,"5413fca6c35cd9c50157df1ebd425d6ca02713bfedc1ba7e5fb3050a437b13b6":31561787,"5480719a5a8ac43acdf28db1c89a4d60837a475e1120ea0c4e021c4d5b7e6fd6":17141051,"54ed331d3435e2bdc5b02462180197b77631f466fc0e61897b5469449857dd2b":803078,"559ab90d723a58c1f1e2ab7cc12137bc667af5ba3e325e3eb30b5cdc930db520":43849787,"5699d5f0f6265766c57e8e860596091d16a7ea68e9e181a3310b8b52d79f8b5e":3179500,"56ee63e14e8cb926c394242adc3ed7cc602644c3d33058cff2ce2959d52a6258":904455,"57157545394922bafc52ec143923d56b3fe59cb8101191bb2293e0d701aec731":937488,"5761c39887a0e0cd3dd38d22cadc31cecd2a43b0514c4bba96b426736e7fd72d":3948180,"585a265757c071f5694d1bb7e65b73f38b1d065a62cda61510fa6c54fb87d2c9":815278,"591e3465c6e5e8920e911cae36e1d92c61abe92b2d5ef9bf2f1d8b5825bba20f":3193340,"5972c834218c7beea241dc8fe77c2e577a8d8b4eb3d3dc286d10ad890c64d374":3421640,"59ae659f9bb63e4f81f474fe3c03d3f4499434b5f9e779fab7c12a45f31fd562":43849787,"5ae254fa9b15aa182e70fd2a6186b1333c63a29a48043a9224c6aa4fcac058ad":816054,"5c69f0c81f6198f5615ac5aad9d89eb81a46ae8ea396a9e8e274a76409d35e13":808315,"5cb217758bae05877bb3f0c2f612e4e7c1e4cb03c10db11f4a47098d7ae62919":1443222,"5cc6a76611dbf86219f109141533606b15ecb34eee83673bb86b2c16b14734db":769669,"5cd149601802fc8a18124a1c1306144dbbedc058630c4ddb2d53aa76fa9c7c06":43977787,"5cdbad076c8f5b11e3342f5011e9f56f22558523ca82aec9bab621ddc7614bdc":822509,"5ce5f840335d9cbbbd76ef160ee2566ebe239d820d66a827996f40dd01467a92":1104678,"5d38fe70ff4a50368af756b715b69519c9ee064c27cbceeabc90d4e1a10f25a8":806827,"5deff7093d558768f8c22406449202e27595f023cc383a2b66beed240ed46443":993517,"5df84ca17e4cc76a73ef7d93f94f53a89f37a11a456f2b6373ff19c4ce4ef964":4815756,"5f343589941c5445e9c27ee2d5329b6da65867590a4df79c09532aeef379bca9":2731352,"61b2ea10edbe4cc61e36c833cacc2f55778ed9ca860cd382729060634d4b0adb":809991,"61bc7db24d3b6de638a02a280580a273fe0c942ecbe8a8204b2f81978211db22":773211,"63146b49ce46ba1283b6956e38efdd4899d1a409cad9d2b6a06cbd4e32ca0808":816287,"6322e296d4fecfe395a8d5723da4ec37ecbe6d7613bb1dfcf4b28e2a47498b68":31561787,"6435d3d9d766159fe192ab90892540b438ad7adb7ab4ea4049f68d0b4cdea3bd":843133,"64ebcb5f6cb5a954ced615e48a44a85e77a644e4910544014b299b8ee0fa1b1f":810653,"64fb95c1f2c782cc76227b5d3a09e08cb30fea7b14a27aad69b929ad25f24401":3067772,"65ea0db8e658435846f297384face62dbf1804cfc92de8388b0e368e6ecc25a7":17141051,"672b334afa84011200fdaee02c2fc7810910c35ae9ea7619be073c851703ce9e":845017,"6847523f4d5df9425cda606e73f404c07e19452dac7659bdcc92743c46cba3c0":3214628,"6961ce07f38e6c113a70855706aa7cad4cc828f986d1751c33f14699f885a2e8":3016612,"699b9b59fe3acbcddf831380024b2e139f2cbe225dce96d59ade2b159318f58b":3572436,"69f730becafa48e3bb2c244eab66456877c08959a02f2bd5519b5a3088b62f9c":810073,"6a866911427f2916609ae89c7f2f04a78de3fdd8aa183039ecba986635d4f246":818770,"6ad2aa442cc04398bd06b4f03a1027939bbfbaac5f87b3d21f667406f4f62704":965143,"6b2f36c13a98c677af7a5f4e0087636fe2af44e004dd142add1ac2207cfa8ad1":3166552,"6b7ce057b54ed983eb47087254ea8673e20a857739fc5b57874c80c3301bb91d":820200,"6d22da90905873c2793d0805e34e5c27901b16e7e7a7a427696696f67dfe1f0e":810273,"6db8c20803d5f9c9fff2b6c3950f5bda4a9fa14aaef1d92818f8a3d53fd850f9":802191,"6e129305669e4b79ac6fed8f9f4bea3b7f1372440bc26670d94b40a4f3398164":2782328,"715f9f444dffa0b39e71955c28bffd30afa4cc8300a192ec8fabb766cc5ba11d":31561787,"724b358d399c6b23444de36d76e9e2630c7024c29d9e617323b820a11631535a":17141051,"7291cab3ec483b8cf524da96201fe947dca8c550132be21a06badeb946b5c079":17141051,"730c6534e78e36115aae8df060359b9c85db5c7c6c43279f3eb76c3fbdd7f80c":869060,"735881c99ff303e55eb2e92a3b86762523d5dd1a4797b2574b851062051426ee":31561787,"744c61ec0b987c44717f192fcebda7c2a1ac34f5cbfb56672771d28ff79c82c7":31561787,"74880047539925630601d61aa6c29a0672046236ca6cf33eeaf6f6f6690e914e":4359552,"74ad4234a0a9cf57b21d99b34fefc14f7c731d7e76da7940eb0155c13a234b5e":3207488,"74ce11b041bfc527eedded78594498419c781c81a3fcb3384a3485af70cc2325":965095,"76daa9a49e393e50c865c889290e4dc36e9453e5e1ec9df7b9f3bc39ea782537":785200,"77f61965a24b93eef9805d32049791b05fdc351ec4b3dfb938995f947390149c":832895,"783abf3abe075afdf8d85d233994bef2c3a064e935ab1bed946820aff6ac002a":814404,"78429eb7f544361061c9d9ec2f0872adf30b76e4c9ef3dbaab1210a0f2aa19b5":17141051,"78f7e6e1435cc2d4a29cf597f493187fe29ddb9ce9d3766c287e2e6d37052d01":31561787,"7a543087d4e9c1fe2f6b6f735b5e31aeadab80235e734c0388278722042ee3a2":4050348,"7a96dd363ae9b4485aa254ddbff042223a565a20bfe5ba0ba29b94d8ded0406a":17141051,"7b16e4e64f2776c73d87db01922c091738566b6a6092a42488cbaee1385cb4ab":17141051,"7b75fe5ee12743c787a393489d8810adc3ca6cefe0142e8993227dd125d224b3":796935,"7b7af0282dc5f4d8805b9a298c2fa828967e3f09ca10f1942ebeea0b2cfc12fa":31561787,"7b854f1ec5a485dd33efd7c1bc01dd7d5a57f566957c5e47722af333f0ce9157":31561787,"7bf002db37c10d3b114cc5588d7fdcb16c57d0fd1e2c34354c22cc9f0b6c3c29":812572,"7cb30cbc0a86e242084756445268a2346136771c92b884d9b4ebb077f67d5507":43977787,"7cd295383c46824c05a05db76b543d3595f2516537dd22b77190a45c8919224d":803212,"7d25655bd15f34d77db5d2cb96a51c7943c5528f37f83b677a09bb0ea4e4f59b":808082,"7d51237c0a07027dcd61643cfbbb0f8c48597d19907ef53d2cae9d6bec2cf25c":4198436,"7e4ce4102d159b1d0154193859ee36e26232ad6b1bc656fd9de23ebf530d67b0":31561787,"7e8402da61972dc2fdcf7147c7f1e12f7916a6d9349514ee7a731288357575a9":31561787,"7e8ea0279166c72b0b430327533c643a88f26e80e4a9f9f294244a84213f3e6d":31561787,"7ed39f1cffbd68a27ddf05bbfe068de2060f1d7e69f1a20e27ae923551dd7393":4347672,"7f54ba1554b7b1a89299a0ec5950535432f062b50a5f8c9bcd664a2444fa882a":922599,"8017cbf812bae400794c424699b89de90db06ac7a4ca67a420013a9f68b270c1":925360,"80e326097655fca75f841130da3338a849aa245374e1616448bcf37b9523a05a":31561787,"811ac8f9dcbd12706e2d73a7057a7bbe6b9f0607d15170ffe9439977e8229b41":4862412,"8282614894087e4ffab325cbdb3aeeba35677f770ef8f253c189b392fe1f4d52":1109000,"83266ea604611756d1c3c358d7bed1fdf79a646c1f701b42c1db501c237c0f3b":31561787,"8524dd4c93ffd7f0ae7be32f77a7c14fea7cdbbebe34ea6ad0ec368d5ddd8b13":9219192,"8542e7fb2bfa3a11b89f8392b8adb0dbbf863cd34569488b7c4535a91c3ae6b4":3631332,"8795f4c5e19b4a196c9ed394c275a28a09e5ddbbf47ae16faa4446bf2b8bc7d9":3066048,"87c6752ea908f5f0347c10ac0cf7d80d9c2f4f20c81c90168f3e8230b56d4440":4824120,"87fc7d825b65eaf53d53efbd7f95125b8b4b92768b763a73ecf569ebfb789992":814564,"8895bebb290adc2a5ef46710d81be13d341883a8c6c233e0c060f968df0deef4":981226,"88b0caa4cc6980d632801cb2b1950748f1dc43ad2ac83678917ad86c720b5cdd":31561787,"88fb3a6e2cc4b936313596eef445a548e63e1ca3ef0dfa54b88229c3ce877116":31561787,"89a3deea4ae7d674fb46a4dae39135dd4dfaac9786f2868d0b5bc5c0aca2ef83":817574,"8a6a4de992ccd47bae4227ec6420866374137d6cc88ed6e8b2f16b36322a9d37":981300,"8a90d17ab2798509e639e544caa1d577f7cf87c31b9ab7e53890c8d1d59b6eee":17141051,"8b21914804625b2777dae7fdb636eb78f02a3eb8b7bceaa50f29ac740961da93":4133192,"8b51480dfc4ca2d7a08d2bfdaa9e57353ca97e6cf3d5f9aba4c0179d3665bfc0":886410,"8bad431e07b062ba47f363b76e4656cc743fd608316d8a4830a4315e44ac9abb":5195132,"8c3038afc15c5a3f7bb3c6fc4c4962907632b6f6d0ce7444974504bef19ef57b":832855,"8d19c43df2142696227eb3462c6693bbc8c62cbd47b9a7372f86df2698864438":809195,"8d4e3141868efd410eb86c2b60d41aa6bc6b46e4c4b2c0b85e3792493c69d802":791280,"8d93c54aa5e2044c416ec680b5ff9af0227bd698521666e8b1a1ea1b041fbae8":863591,"8df29d9494d19f47fd5d97c6a73474c6f657e9f81c1a607c431d02befdf3810f":31561787,"8f0cdff0c5bca8ed24d91c415f428d8b208f4991087723f38c1c28b59896de89":826064,"8f2151a7fb75454f5167a8df8758ec02ab02c0302893851bad7caa6b729822fb":4344092,"92d79e2725718b84aed486473bdfcbe6bba3e7094922d4bead8a121cfa346372":17141051,"93427195fac4125722ed778707478ef78cb77b3fdf1ed5b93bee9fd36e30a8ec":793049,"93d4ca4412db269cc4164cbfa04c08edd0f65690c8264d6215a0522d4a13ec1a":3075948,"94b660f37c9c29a904b48498a7202846faaeef16f30668f356336c29cefc0f63":2808304,"96efba97d4bb93ab362e5569bea0f115184d2f68d63b67305ee663c18e32fbeb":6449612,"970c98d174fc01e0339fbabbf45af36a4be3f26f819ec1a5ea1189f71e091889":796275,"992bd4fe0c88dc5693515c5e872459c32bc43329db775d3d3349d480449354ec":2623776,"99c44e9690a7ed2c1f13468765c3b1db2b8a8ae739980e4056d45dca613a1966":17141051,"9ae0beed517ad39a95b4e1ae95be4ddfdeba8b004139886d40a3a50874e16aa6":835773,"9cbc02094ac2ebd75211b3bb6789a9d6fa112ce3c08e897f1645f18b21fbab00":925436,"9d15df58b60048366de4f7b6e727157ffdaea3a0fd1c1759ce232b057e2f991c":31561787,"9d701f7b9c7472ff0a02154983d67136ef50052b5955fbf32ced0eb8377d235c":4847184,"a220363d60391f7ce3df8ec9785424dbc00c24d5786d1a4308cf8ca3ed3385c2":798793,"a2dd1462abd17cccbbf3fefc562131f06b293f8ff6a5efad73ebb0176810d835":772941,"a34fc5cc2f52733f64e37f8512cf1ddc4723c08a7a1a59d01fc2b6e641fc2280":31561787,"a3fee2fcd39df975da28666c536adff60147dce59062fca6097bb42fb2a52500":17141051,"a6a856a89acc6bbf970b6c5e51fe705bee6fe2b8007a3c31ae54ca2c6fd69aad":3149580,"aa0efa194b3dbd2da129ba0b8db8ef139126cb0914e57072f62061294746f1e2":31561787,"aa326306c177e11129de5bfeba518abc499c0b6005492766748a9c9ea6f4c712":17141051,"aa50a74f15e9ef8cf27a5b905c17037bd9d67883afde71b34c4138f9507fedfc":4655776,"aa7daf6cfc85c0cd2c10e2944d66f6da55497c9c6408789f3adfded4074c2fb1":6385944,"aa98c415e5beb1c5ee2f7d2508a3bbba949be223d7d9e5e1788ad0ae8598dda5":17141051,"ad9750f3b41cb5686e561608271a0dc935fc827bf43226e579a6f48a3f6b5f11":4625968,"adae8854b9d17cb4c2b72ec8a6a67e44a3d800497b5bb360376d07c74f88688f":2044456,"aded6993c36e440284d11cec3f6b8aef9c0e43188a772d80be342a713adf223d":772004,"ae659d7045fc2e5d6ba50583586a5d94ee4358d92c019847e37b57a0e627faa8":31561787,"aea901a6bd8722962551c0349b8570af684444028b62bbff465be9931e6e9800":4793596,"af01dbec5a1555ddad7c4b19878ecda00e6f9d179ca76a40ab2413de6b081cb0":4197836,"afb882ad10c9540c12fa105e1e5418a54ec8117f11c4f17d998adf1d445e308c":5017972,"afc1dcb25774e61f513fe722e037744a18c23063ba799bb01f5cdec5cc79b502":31561787,"afe891a57dc54974e322fc30feda41f32b5d7d2697a03bfc649dac5e079ae81e":3518528,"b06349522bf053e4a6f01efc4d1450e4fe35717a938a82831988c087229c9619":795349,"b0b59716bcc8f46b8dc6ab5c32a2732acaad42a5a6d9ae9b472526a1bb0d71d4":31561787,"b103314260d3979df36ad51a51095d81f5b306619a2543451617959822edacda":809319,"b1c9763567bfa24082fee43a9c4cc05b8ceada949fa52f6686b11f70ce481238":3419024,"b26291f063ce216a74239275f0485534a38111203e59d42a2a56ba62d6eeb196":8617516,"b295dfefa7022a62e105276e8c39fdfd67bffe588f4fd78583edd4e04ee0cb3b":4964208,"b2ae22b4d7bc4295d25b8a55559ebbdbd8f728bc8de5c3d6f110bd44ce7d8962":2542096,"b2f51df0bc14b9f89a29d39652a80167ef413eb1579957ecea825cb0a7575c60":4256516,"b473f6fe41cdb7c1dbeeb714fc50314feab77b0af2b2da6f7830ee14492dd847":3504820,"b625d3dcdfa2b4bbec496c9a0a30d169c917464ac5ea75506c0699972fea95f0":995429,"b63c8d5f8fdc1fcb8bbb2d20c751faab94af67ee1822427665119c93a11f6596":17141051,"b7f9c70823052f60c257eb1c4eff893abea3648aa9d1c23c8774e1e5ef061434":31561787,"b811d67aca11e12e6bd956c1b4a1e74c6162d71e9ac259bfff415fbb90c3f666":3319896,"b9392fcd9c53b802628d33a160f6eb52ca3d25a07ec9e015ab93b6bd5c7e8033":796018,"bb4922718f8ca6d746ad090c0a88110a664dc050ee3f311bce33698b4e1679e9":4030624,"bc9fe1743f2ef0b91c71506c47b0344ef9d3ce6047becfbced81c6c6dbb6109b":812108,"bd18594ac5a7f1d9997e7ea5bd80272082219cf8b1ce604766e4f207eb86abbf":17140836,"bd7148a6eef3df7d631f4ad1ebc01cd5770404a224c3c35eb54a901ac5340563":31561787,"bd9b65504acc6d9726dd281f7defc2adb7c2c22d0688fe2f84697de25197c8c5":806952,"be2e4b60b2be35d8f32e3f68f0a3a567e6a4a27c521d5a9fd6017d1e47599e37":31561787,"be8fec4866c9ed2cf669adaea2e259c4c22f34838032eb0ee117c10fcb968c4c":3936428,"bec08e5408932c3813ccfb565ab7003d334dd6ca148c9d2bd074e17b8c0be1b1":31561787,"bf36943053883d6c0fc98c2985f676a0a37042e796bad0e3df0a813d9d5393f4":843153,"c09588ca5662b230ed65bd39a07f58d9f7dd21c3a19e4aeb1bff39bf3b297c56":807708,"c1df823cdd116180ecb8c22b3a76e8f6cb7d0eb9df55363fa2f826e5c194134e":4082680,"c1f182330fb8c80778da36dd6e5bde59464db2390f623ea62817081cc759695a":802440,"c2acd9241eb8a1e5b13a43efa5723628839d6e3b3dc7b93e2f20990a6ab81e24":2856724,"c461749c8315f6417104cf4df32e5063e86cb101203f9629512294c1c8ab5337":17141051,"c4fd3cbcec4e7c8a80b7c0656092fb482b9f266b1e8c6cb171f81af394f0f899":1097357,"c6b2150c85a18cae437d4e7245ef29d4b3629b2c611fce812d115a59c3b80efe":1109047,"c815273b31074492eaab0ccd78d33d7ac16f94088707ab2492abaedcb9ee0b75":31561787,"c82fd6ed3794b79fb9dde0718a22324502a408a9eca73497b5d0a4b8024ec6de":17141051,"c901d1f5910315e0791720fa6f1275d79565e59d85013cf66b2f98cd9ba58ce1":3303648,"c944e753f298bbdf6506388de7257fb48cbd12c83e2807e2c284fc323771895b":4397908,"c9ef83603e41f78d41fa601ba9c7196be58518bd964bfe364f325665bc8bc7d0":3860080,"cad75f2c3eccb9545b571ca32f235e6ffaae6d8a77bfa808cf8068948c421f10":802190,"cb152765d1e71ea3cf96fdb339c764b7201be7b9ab32e20cfebcf16a20fc0939":757250,"cc07976874c905e859918be71d3fe993c9ec8696d986db2418bb1a16ff4ea500":4517876,"ccb4c31c9e1899d77a200e71a86958e6ef6c8649627d0bbf3f873b57d9f236bd":3970340,"cfa6a9e601d74686b117f041eb1ad9de94c34219110b67367d570a9e27026a46":808888,"d0cbd7a04e20c3a45bcf29260967db26a97c4787c03a9d867df0465bc104cec2":820820,"d183786cae59a5df06d5b00c58e3ec2a5791d302240a65540fc6a1da2b66eada":3864788,"d242745eadff6f345784fccf1d58046061501b28c8190ba5912a9da5f056cd2f":4691708,"d26e1c5a01f917c38ccda17d1bf116024ac4d988105e1bbf70bc5e8f9191c57a":31561787,"d27c676d9d761c2abfffec83956e32b2923f3f745b56acdbd84c49d888cdc94e":31561787,"d2c285755d37f710458f1a49db5391a123e4e41ca7bd9829dd87cc61e4907ee6":31561787,"d3374ab5267a73ee1aa1d926a298bd349426835f40856991ee959bc5cd4f9fce":4662492,"d37f72bcab6e7bc52fd223350f95521b5810bb2486a97275f86077988fced3f4":3515428,"d43baa7ab565a6cdc2bc230a4ab6fcaf7b4a871e53e42cc7128e55871ef36086":31561787,"d534a8a29537e2539cac09d23360f27291765a030d424e108b9b0cabaa593672":4820648,"d54b9bc278558444c5c25df5ae7339b73eee55cf79705f19fec672b6d55d959c":3359096,"d729397a42dba5801f330927a9956527161d6e0711b59fcea7cd2e862e6f36cc":1065636,"d7d7b364673f633763c9f8f2e8ee9c7a184e92f4086e8b84abe870a2a8dbe5d5":3540052,"d891404d1436a7334df12539fe30a26f9e9f2b80bd42fdb8b5f8849e8a1e942b":4057188,"d89eedf6cbbcb30d7ed4b0b092189196ac2b010ec0c3ede33a6676b17ea1c95e":801522,"d9f46182823d5bbc84201252b2dfcac28f63e561f0ec827ed858f241864c9def":816726,"da044600f961c4c977e747cc9fb8afd4c05829629033d344a575a93807ea1cba":827026,"db5c9415591f8a35c5c72046227b9c9398acade5df8afb5e6ac9f11f7d6650d5":17141051,"dbfd4f8dc95da9c575164f7fc95ef00a2fb5f7d9f51b656559f99eeebdb57c87":3054364,"dccff06320cb87aaa6f93c246038b453d0d0c6f47fa3acd1162f104ac6a2c43f":5155408,"dd57e1d68316ae32f9ba3f77223f317ce39cd1ef72e69e6b06b7c1d1ba954052":1056197,"de4bf2b9ffb4d910e32720ec3a43655fb6f4062ce5219332f824fc1bdca7a5f4":17141051,"de8af5f87e231ee4016cec4bb482e6b584cb1ca34dcb624fc7b8398f25bb35df":952371,"df3c6b7e9aa74ab4cce9f4ec73a44aac80be05fcd41ae55198a92c07c5ee3109":807623,"df844b3a6df906b2e0682fb7765694f35b351854db00f964896d9c8c365fbff3":31561787,"dfed9c3e08e85a22feac7748a20fa981dca94f358115af2f45d704b9cc944cc8":823444,"dff594318ab7d8b7b60b844ab98ebe6b932ae8045fab15235404c787715965b3":1359697,"dff852d317f80169899e2e1132277cf922fa7a117b060e09a14dd19c0e1a02b8":4214476,"e1a1298cc2cf3968f3d7cc3b36bc463a4e1bf154272e8fb2f15142b54edc4349":894960,"e2610211d3b9577d012638fe7e7e74ed7b4b708ce96b9e792e67c282a6492daa":4636248,"e2b30db98ac6706efc893067a74e51f36f015a8f820fe8a4f0f5052fa6a22f30":31561787,"e2ec7b13ba6148eba309244ee17dc935f1b71e95bbf57154216f6247877abb7e":17141051,"e33af359fd58c8958104b1b74b3ea302800ccba2f125c1629e09d7f9dd9a3804":31561787,"e37ac6e6f131704c85deb94a657aa20afbb44db2879f44aec9c33a34f4467587":17141051,"e3887341f18bcc7787d9b59eb1229b56eefce18d49b7ebf1e62c55d65a377321":31561787,"e5f50fba646e0d3cedf2957575aa84c3bdca6798ce32ccd63c956fc043d774a3":4489412,"e661dfdd88aa9ff9606f237a60c910d97c2e710960199589579f628c5d8aa899":4355920,"e7542557fc6dbafacddae7b48e67fcdb07bd67b3fb55a76139edf366eca5dbdb":17141051,"e789be33dfdb639e98f5cf9eb01aa945ec3c882f68f3c8860389cf846f0112d8":4605984,"ea3cd4ee09de190df265c78d84260e277a9a8a3ddff05eb55d72afe7fc0fdbf4":17141051,"ea44d146f6b4614586654d91d7b677ee617e2367be2eccd72e81aa0fa359b92c":2832156,"eba6bd9575251525f1941640ea0b6527a06e72a46421579eafea04d635ee20a8":4990588,"ebe0ebd2e652a03e2f23c2209b8c297930df2c5da9391c4afe7762ec04af899a":840767,"ed328e589a3ccd70fd3ce7773fc3c01d8b7b18c687464cacf17fd40a8c0daadd":811353,"ed8bb4a811e1c45a259e91052080d25e5c8b4e2df0e59cb1521c04a57855ef97":31561787,"edfb7eb47b98a2689b804ab3614c31b24f1257aa54b1154da3d85e1ae8152d9f":4128360,"ee4b8ce15c8e1237c5f7a2d04741341beb0a5d5c09820f7ec08f13ee2b212755":815154,"eeed3d8c2c78ec7011b31b2419e1d2dfdf2a7cc0ee0dbb1fcd164c934cb5d328":17141051,"f0a31e26b381d6340b069da4d505e11d18ac91e42f0189d37ed5fe6aa3685ed4":31561787,"f27814dffca6102255ed7a338f2a83c16905a07e09444016187c768aaf9ac7b6":820048,"f28d03817b718806c9262e3d76960efb8cbd04d0721307c8e23edcae9364150a":31561787,"f3d1aec4ee5246d6a6ee5dc7ed4c6b18f6071c7baca69bf1344aef675b95515d":3356348,"f456a49e437ccb4a547e4b51480e29c8b83f11e26a3713af35b078cd4dd255cc":4320484,"f687821f4074063031b7857bd61232b4ef520f3cbac5a80d59993b27bf10a032":4724124,"f70a501324743668b031bee19cd001a66839e8e5dfc0b4a1c44d5ea99d4e8d66":31561787,"f71f279069e19a9a9317fd4fcbdffa6b2c621ee6fcaa369a92046fb7fb572735":1009700,"f81f13eef703a4e0650ffc3138a0f4bab7b6c8bfd173ef1b7bda68d16b8bc7e8":17141051,"fa6c8220d3f1c41eb75b720859971dbe3acb6bf63691656c58faa4cdc28d918d":17141051,"fcf1f5f36dd586db7078e938252f17ecb90ae6f2d1b28952fc3878738f81336a":31561787,"fea6d0e1ea5d5e8e5f7207e4572867fb8f8d8b3f5f983a33067a06b218ab287f":4367596,"ff7e366ff4228107e58d76ca348e7dea2eb325452363d68e0047e97fb483e40e":793868,"ff987741ff15a5d94fff16cbef28f2b0a85a6e9547d982fad60ac09d16d11270":31561787,"ffc0db5c5de708fb4dd6440b1d6b1e4645ad48a8963d98d9240aec8bb044d0f9":31561635,"ffe5ef2ce3f2e944055e35310bab186f6a70d533a0ee4394adf716a0e383afbb":43849787};
+export const TRANSLATE_CHUNK = 16 * 1024 * 1024;
+const TRANSLATE_NOTICE = `On-device translation models for the Parano1d World Android app.
+
+Firefox Translations models, Mozilla, MPL-2.0: https://mozilla.org/MPL/2.0/
+Source: Mozilla's published list (Firefox Remote Settings, translations-models). Each file is copied byte for
+byte, checked against Mozilla's published SHA-256, and served here in pieces of 16 MiB named <sha256>.<n>.
+
+The app downloads a language only when you choose to, joins the pieces, checks the whole file's hash, and then
+translates on the phone. No message text is ever sent here or anywhere else.
+`;
+export async function translateModel(request, env, u, pins = TRANSLATE_PINS) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
+  const rest = u.pathname.slice('/translate-models/'.length), plain = (t, status, extra = {}) => new Response(request.method === 'HEAD' ? null : t, { status, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store', ...extra } });
+  if (rest === '' || rest === 'LICENSE') return plain(TRANSLATE_NOTICE, 200, { 'cache-control': 'public, max-age=3600' });
+  const m = /^v2\/([0-9a-f]{64})\.(0|[1-9]\d{0,2})$/.exec(rest), size = m && Object.hasOwn(pins, m[1]) ? pins[m[1]] : null;
+  if (!m || !Number.isSafeInteger(size) || size <= 0) return plain('Not found', 404, { 'cache-control': 'public, max-age=300' });
+  const n = Number(m[2]), pieces = Math.ceil(size / TRANSLATE_CHUNK); if (n >= pieces) return plain('Not found', 404, { 'cache-control': 'public, max-age=300' });
+  const want = n === pieces - 1 ? size - n * TRANSLATE_CHUNK : TRANSLATE_CHUNK;
+  let res; try { res = await env.ASSETS.fetch(new Request(new URL('/translate-models/' + rest, u.origin), { method: 'GET', headers: { 'accept-encoding': 'identity' } })); } catch { return plain('Translation files are not available right now', 503, { 'retry-after': '3600' }); }
+  if (res.status !== 200 || /^text\/html/i.test(res.headers.get('content-type') || '')) { await res.body?.cancel(); return plain('Translation files are not set up yet', 503, { 'retry-after': '3600' }); }
+  const enc = res.headers.get('content-encoding'), len = res.headers.get('content-length');
+  if (enc && enc !== 'identity') { await res.body?.cancel(); return plain('Not found', 404); }
+  let body = res.body;
+  if (len === null) { const buf = await res.arrayBuffer(); if (buf.byteLength !== want) return plain('Not found', 404); body = buf; }
+  else if (Number(len) !== want) { await res.body?.cancel(); return plain('Not found', 404); }
+  if (request.method === 'HEAD') { if (body && body.cancel) await body.cancel(); body = null; }
+  return new Response(body, { status: 200, encodeBody: 'manual', headers: { 'content-type': 'application/octet-stream', 'content-length': String(want), 'cache-control': 'public, max-age=31536000, immutable',
+    'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*' } });
+}
+
 export default {
   async fetch(request, rawEnv, ctx) {
     { const refused = regionRefusal(request); if (refused) return refused; }
@@ -938,6 +1148,14 @@ export default {
       if (res.status >= 300 && res.status < 400) res = new Response('Coming soon', { status: 200, headers: { 'content-type': 'text/plain; charset=utf-8' } });
       return withSecurityHeaders(res, asset === '/play-soon' ? '/play-soon.html' : asset);
     }
+    if (u.hostname.startsWith('go.')) return goHost(request, env, u);
+    if (u.pathname.startsWith('/translate-models/')) return translateModel(request, env, u);
+    { const big = u.pathname.match(BIG_DOWNLOAD); if (big) return bigDownload(request, env, u, big[1]); }
+    if ((u.pathname === '/roadmap' || u.pathname === '/about' || u.pathname === '/film') && (request.method === 'GET' || request.method === 'HEAD'))
+      return withSecurityHeaders(new Response(null, { status: 302, headers: { location: { '/roadmap': '/#Roadmap', '/about': '/#About', '/film': '/#Film' }[u.pathname], 'cache-control': 'no-store' } }), u.pathname);
+    if (u.pathname === '/.well-known/p1w-features.json') { if (request.method !== 'GET' && request.method !== 'HEAD') return new Response('Method not allowed', { status: 405, headers: { allow: 'GET, HEAD' } });
+      const got = await signedFeatures(env), h = { 'cache-control': 'public, max-age=300', 'access-control-allow-origin': '*', 'x-content-type-options': 'nosniff' };
+      return got ? new Response(request.method === 'HEAD' ? null : got.text, { status: 200, headers: { ...h, 'content-type': 'application/json; charset=utf-8' } }) : new Response('Not published yet', { status: 404, headers: { ...h, 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=60' } }); }
     if (u.pathname === '/.well-known/security.txt') return new Response(SECURITY_TXT, { status: 200, headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
     if (u.pathname === '/.well-known/apple-app-site-association') { const ids = await appIds(env, request.url); if (!ids) return new Response('Not found', { status: 404 }); return new Response(aasa(ids), { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' } }); }
     if (u.pathname === '/.well-known/assetlinks.json') { const l = assetLinks(env, await appIds(env, request.url)); return l.length ? new Response(JSON.stringify(l), { status: 200, headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=3600', 'x-content-type-options': 'nosniff' } }) : new Response('Not found', { status: 404 }); }
@@ -1248,16 +1466,17 @@ async function stClaimAmount(db, payTo, micro, orderId, until, now) {
     .bind(payTo, String(micro), orderId, until, now).run();
   return !!r.meta?.changes;
 }
-async function stPickMicro(db, payTo, totalCents, usd, now, orderId, until, add = 0n) {
+async function stPickMicro(db, payTo, totalCents, usd, now, orderId, until, add = 0n, avoid = []) {
   const base = BigInt(Math.round(totalCents / 100 / usd * 1e6)) / 1000n * 1000n;
-  return stPickFree(db, payTo, until, orderId, now, t => (base + BigInt(t) + BigInt(add)).toString());
+  return stPickFree(db, payTo, until, orderId, now, t => (base + BigInt(t) + BigInt(add)).toString(), avoid);
 }
-async function stPickFree(db, payTo, until, orderId, now, amountOf) {
+async function stPickFree(db, payTo, until, orderId, now, amountOf, avoid = []) {
   const lo = amountOf(1), hi = amountOf(999), numeric = /^\d+$/.test(lo) && /^\d+$/.test(hi) && lo.length === hi.length;
   let taken = new Set();
   if (numeric) { const a = (await db.prepare('SELECT micro FROM st_amounts WHERE pay_to=? AND micro BETWEEN ? AND ? AND until>=? AND order_id<>?').bind(payTo, lo, hi, now, orderId).all()).results || [];
     const b = (await db.prepare("SELECT micro FROM st_orders WHERE pay_to=? AND micro BETWEEN ? AND ? AND id<>? AND (status IN ('awaiting','requested','accepted') OR expires>?)").bind(payTo, lo, hi, orderId, now - STORES.LATE_PAID_MS - 3 * STORES.LATE_MS).all()).results || [];
     taken = new Set([...a, ...b].map(r => String(r.micro))); }
+  for (const m of avoid) taken.add(String(m));
   const free = []; for (let t = 1; t <= 999; t++) { const m = amountOf(t); if (!taken.has(m)) free.push(m); }
   for (let i = 0; i < 8 && free.length; i++) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % free.length, m = free.splice(j, 1)[0]; if (await stClaimAmount(db, payTo, m, orderId, until, now)) return m; }
   throw new Error('This seller is very busy. Try again in a minute.');
@@ -1914,7 +2133,7 @@ async function stPost(path, b, request, env, remoteFetch, db, k, now) {
     if (now <= o.expires) throw new Error('The price is still held. Pay it before the timer ends.');
     const ps = await stPayState(db, o.id); if (o.claimed_txid || o.paid_txid || (ps?.sign_at && now - ps.sign_at < STORES.SIGN_LOCK_MS)) throw new Error('A payment for this order was already sent. Wait for it on this page.');
     const seller = await db.prepare('SELECT * FROM st_users WHERE id=?').bind(o.seller_id).first(); if (!seller || seller.paused || seller.suspended || seller.payout !== o.pay_to) throw new Error('This seller is not taking orders right now. Cancel this order.');
-    const usd = await stPrice(env, remoteFetch, now), micro = await stPickMicro(db, o.pay_to, o.total_cents, usd, now, o.id, stAmountUntil(now + STORES.HOLD_MS));
+    const usd = await stPrice(env, remoteFetch, now), micro = await stPickMicro(db, o.pay_to, o.total_cents, usd, now, o.id, stAmountUntil(now + STORES.HOLD_MS), 0n, stMicrosOf(o, ps));
     const old = stMicrosOf(o, ps).filter(m => m !== micro).slice(0, 12);
     const r = await db.prepare("UPDATE st_orders SET micro=?, noid_usd=?, expires=?, updated=? WHERE id=? AND status='awaiting' AND paid_txid IS NULL AND claimed_txid IS NULL").bind(micro, usd, now + STORES.HOLD_MS, now, o.id).run();
     if (!r.meta?.changes) throw new Error('This order changed. Reload the page.');

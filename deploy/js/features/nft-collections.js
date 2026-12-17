@@ -1,11 +1,11 @@
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { isOfficial, officialBadge } from '../core/official.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { formatMicro } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { fillAssetMedia, assetMeta } from '../core/assetmeta.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { fmtUnits } from './asset-views.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { isOfficial, officialBadge } from '../core/official.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { apiGet } from '../core/api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { formatMicro } from '../core/validation.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { fillAssetMedia, assetMeta } from '../core/assetmeta.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { fmtUnits } from './asset-views.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const noid = m => fmtUnits(m);
 const short = h => (h ? `${h.slice(0, 8)}…${h.slice(-4)}` : '—');

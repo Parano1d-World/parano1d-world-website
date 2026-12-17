@@ -1,10 +1,12 @@
-import { peerAvatarHTML } from '../core/avatar.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { heading, panel, esc, el, split, sideCard, checkList } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { isPublicAddress, normalizeAddress, looksLikeSecret } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { KEYS, load, save } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { readInvitation, INVITATION_INVALID } from '../core/courier.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { peerAvatarHTML } from '../core/avatar.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { dragSort } from '../core/drag-sort.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { svgIcon } from '../core/icons.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { heading, panel, esc, el, split, sideCard, checkList } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { isPublicAddress, normalizeAddress, looksLikeSecret } from '../core/validation.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { KEYS, load, save } from '../core/store.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { readInvitation, INVITATION_INVALID } from '../core/courier.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const MAX = 300, MAX_EXTRA = 8, HEX64 = /^[0-9a-f]{64}$/;
 const clean = (s, n = 60) => String(s ?? '').replace(/[\x00-\x1f\x7f]/g, '').trim().slice(0, n);
@@ -39,11 +41,10 @@ const short = a => `${a.slice(0, 10)}…${a.slice(-6)}`;
 const star = on => `<svg class="ct-star${on ? ' on' : ''}" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>`;
 function row(c, i, n) {
   c.extra ||= [];
-  return `<li class="ct-row${c.favorite ? ' fav' : ''}"><button class="ct-fav" data-fav="${i}" aria-pressed="${c.favorite}" aria-label="${c.favorite ? 'Remove from' : 'Add to'} favorites: ${esc(c.name)}">${star(c.favorite)}</button>
+  return `<li class="ct-row${c.favorite ? ' fav' : ''}" data-id="${i}"><button class="ct-fav" data-fav="${i}" aria-pressed="${c.favorite}" aria-label="${c.favorite ? 'Remove from' : 'Add to'} favorites: ${esc(c.name)}">${star(c.favorite)}</button>
    <div class="ct-avatar av-host" aria-hidden="true">${peerAvatarHTML(c.chatId, c.name, 38)}</div>
    <div class="ct-main"><b><span translate="no">${esc(c.name)}</span></b>${c.chatId ? '<span class="ct-kind chat">Chat contact · signed invitation</span>' : '<span class="ct-kind">Address</span>'}<small class="mono">${esc(short(c.address))}${c.extra.length ? ` · +${c.extra.length} more address${c.extra.length > 1 ? 'es' : ''}` : ''}</small>${c.note ? `<small>${esc(c.note)}</small>` : ''}</div>
-   <div class="ct-actions"><button class="mini" data-use="${i}">Pay</button><button class="mini" data-edit="${i}">Edit</button>
-    <button class="mini" data-up="${i}" aria-label="Move ${esc(c.name)} up"${i === 0 ? ' disabled' : ''}>↑</button><button class="mini" data-down="${i}" aria-label="Move ${esc(c.name)} down"${i === n - 1 ? ' disabled' : ''}>↓</button></div></li>`;
+   <div class="ct-actions"><button class="mini" data-use="${i}">Pay</button><button class="mini" data-edit="${i}">Edit</button><button type="button" class="wl-drag" aria-label="Drag to reorder ${esc(c.name)}" title="Drag to reorder">${svgIcon('Grip')}</button></div></li>`;
 }
 function list(ctx) {
   const x = el('contact-list'); if (!x) return;
@@ -51,11 +52,11 @@ function list(ctx) {
   const q = query.toLowerCase(), shown = contacts.map((c, i) => [c, i]).filter(([c]) => (filter === 'all' || (filter === 'fav' ? c.favorite : filter === 'chat' ? c.chatId : !c.chatId)) && (!q || c.name.toLowerCase().includes(q) || c.address.includes(q) || c.extra.some(x => x.address.includes(q) || x.label.toLowerCase().includes(q))));
   setHTML(x, shown.length ? `<ul class="ct-list">${shown.map(([c, i]) => row(c, i, contacts.length)).join('')}</ul>`
     : `<p class="muted">${contacts.length ? 'No contact matches.' : 'No contacts yet. Add a friend from their signed invitation, or save a name for an address.'}</p>`);
-  const move = (i, d) => { const j = i + d; if (j < 0 || j >= contacts.length) return; [contacts[i], contacts[j]] = [contacts[j], contacts[i]]; if (contacts[i].favorite !== contacts[j].favorite) [contacts[i], contacts[j]] = [contacts[j], contacts[i]]; persist(); list(ctx); };
+  const ul = x.querySelector('.ct-list');
+  if (ul) dragSort(ul, 'li.ct-row', ids => { const idx = ids.map(Number), slots = [...idx].sort((a, b) => a - b), picked = idx.map(i => contacts[i]), next = contacts.slice();
+    slots.forEach((p, k) => { next[p] = picked[k]; }); contacts = next; contacts.forEach((c, i) => { c.order = i; }); sortContacts(contacts); persist(); list(ctx); });
   x.querySelectorAll('[data-use]').forEach(b => b.onclick = () => payPick(ctx, contacts[+b.dataset.use]));
   x.querySelectorAll('[data-fav]').forEach(b => b.onclick = () => { const c = contacts[+b.dataset.fav]; c.favorite = !c.favorite; sortContacts(contacts); persist(); list(ctx); });
-  x.querySelectorAll('[data-up]').forEach(b => b.onclick = () => move(+b.dataset.up, -1));
-  x.querySelectorAll('[data-down]').forEach(b => b.onclick = () => move(+b.dataset.down, 1));
   x.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => edit(ctx, +b.dataset.edit));
 }
 function payPick(ctx, c) {
@@ -144,6 +145,17 @@ export function addContact(ctx, onDone = () => list(ctx), tab = 'invite') {
 function exportContacts() {
   const blob = new Blob([JSON.stringify({ kind: 'parano1d-address-book', version: 2, contacts: contacts.map(({ name, address, favorite, note, chatId, invitation }) => ({ name, address, favorite, note, chatId, invitation })) }, null, 2)], { type: 'application/json' });
   const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = 'parano1d-contacts.json'; a.click(); setTimeout(() => URL.revokeObjectURL(u), 1000);
+}
+export async function importInvitations(list) {
+  contacts = readContacts(); let added = 0, refused = 0;
+  for (const it of list) {
+    let card; try { card = await parseInvitation(it.invitation); } catch { refused++; continue; }
+    if (contacts.length >= MAX) break;
+    if (contacts.some(c => c.address === card.address || (card.chatId && c.chatId === card.chatId))) continue;
+    contacts.push({ ...card, favorite: false, note: '', extra: [], added: Number(it.approved_ms) || Date.now(), order: contacts.length }); added++;
+  }
+  if (added) { sortContacts(contacts); persist(); }
+  return { added, refused };
 }
 async function importContacts(ev, ctx) {
   const file = ev.target.files?.[0]; ev.target.value = ''; if (!file) return;

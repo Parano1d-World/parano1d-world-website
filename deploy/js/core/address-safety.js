@@ -1,7 +1,7 @@
-import { esc } from './dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { load, KEYS } from './store.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { listAccounts } from './accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from './vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc } from './dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { load, KEYS } from './store.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { listAccounts } from './accounts.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from './vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 export const HEAD = 7, TAIL = 5;
 export function lookalike(recipient, known) {

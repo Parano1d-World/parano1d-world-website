@@ -1,4 +1,4 @@
-import { IS_DESKTOP_APP } from './flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { IS_DESKTOP_APP } from './flags.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const KEY = 'p1w_local_verify_v1';
 let statusCache = null;

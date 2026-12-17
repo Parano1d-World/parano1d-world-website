@@ -1,13 +1,18 @@
-import { copyText } from '../core/clipboard.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { heading, panel, ext, esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { editAddress, maskAddr } from './shared.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { listAccounts, addAccount, removeAccount, shortAddr, MAX_ACCOUNTS, renameAccount, moveAccount } from '../core/accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { walletFlow, addWalletChooser, restoreFileFlow, revealFlow, removeFlow, unlockForm, bindUnlock, pendingBackups, registerAccount } from './vault-ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { showReceive } from './receive.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { dashMarkup, attachDash } from './wallet-dash.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { installHtml } from '../core/extension-install.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { copyText } from '../core/clipboard.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { heading, panel, ext, esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { editAddress, maskAddr } from './shared.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { listAccounts, addAccount, removeAccount, MAX_ACCOUNTS, renameAccount, reorderAccounts, ICONS, defaultIcon, setAccountIcon } from '../core/accounts.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { svgIcon } from '../core/icons.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { dragSort } from '../core/drag-sort.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { apiGet } from '../core/api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { lastPrice, watchPrice } from '../core/price.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from '../core/vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { walletFlow, addWalletChooser, restoreFileFlow, revealFlow, removeFlow, unlockForm, bindUnlock, pendingBackups, registerAccount } from './vault-ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { showReceive } from './receive.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { dashMarkup, attachDash } from './wallet-dash.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const ROLE = { main: 'Main', game: 'Game wallet', mining: 'Mining wallet', other: 'Wallet' };
 const GROUP = { main: 'Main', game: 'Gaming', mining: 'Mining', other: 'Other' };
@@ -18,21 +23,68 @@ function grouped(ws, unlocked) {
   return names.map(g => `<section class="vx-group" aria-label="${esc(g)} wallets"><h4 class="vx-group-h">${esc(g)} <span>${ws.filter(w => groupOfWallet(w) === g).length}</span></h4><div class="vx-grid">${ws.filter(w => groupOfWallet(w) === g).map(w => card(w, unlocked)).join('')}</div></section>`).join('');
 }
 
+const ICON_SVG = { person: 'Person', gpu: 'Cpu', laptop: 'Laptop', desktop: 'Monitor', phone: 'Phone', website: 'Globe', controller: 'Gamepad', business: 'Business', home: 'Home' };
+const initials = n => (String(n).trim().split(/\s+/).slice(0, 2).map(w => [...w][0] || '').join('') || '·').toUpperCase();
+export const walletIcon = (icon, name) => `<span class="wl-ic" aria-hidden="true">${icon === 'man' ? '👨' : icon === 'woman' ? '👩' : ICON_SVG[icon] ? svgIcon(ICON_SVG[icon]) : `<span class="wl-ini">${esc(initials(name))}</span>`}</span>`;
+const midShort = a => (a && a.length > 22 ? `${a.slice(0, 10)}…${a.slice(-8)}` : a || '');
+const grip = label => `<button type="button" class="wl-drag" aria-label="Drag to reorder ${esc(label)}" title="Drag to reorder">${svgIcon('Grip')}</button>`;
+const iconPicker = (id, cur) => `<div class="wl-icons" role="radiogroup" aria-label="Icon" id="${id}">${ICONS.map(([v, l]) => `<button type="button" class="wl-icon-btn${v === cur ? ' selected' : ''}" role="radio" aria-checked="${v === cur}" aria-label="${esc(l)}" data-icon="${v}" title="${esc(l)}">${walletIcon(v, 'A B')}<small>${esc(l)}</small></button>`).join('')}</div>`;
+const bindPicker = (id, onPick) => el(id)?.querySelectorAll('[data-icon]').forEach(b => b.onclick = () => { el(id).querySelectorAll('[data-icon]').forEach(x => { x.classList.toggle('selected', x === b); x.setAttribute('aria-checked', String(x === b)); }); onPick(b.dataset.icon); });
+
+let ownAddrs = new Set();
+const rowHtml = (a, mine) => `<li data-id="${esc(a.id)}" data-addr="${esc(a.address)}" class="${a.role === 'main' ? 'is-main' : ''}${mine ? ' is-own' : ''}">${a.role === 'main' ? '<span class="wl-drag wl-drag-off" aria-hidden="true"></span>' : grip(a.nickname)}${walletIcon(a.icon, a.nickname)}<a class="wl-open" href="#Explorer/address/${esc(a.address)}" aria-label="Open ${esc(a.nickname)} on its own"><b>${esc(a.nickname)}</b><span class="mono">${esc(midShort(a.address))}</span></a><span class="wl-meta"><span class="wl-bal" data-bal="${esc(a.address)}">—</span>${mine ? `<span class="gl-badge ${a.role}">${ROLE[a.role]}</span>` : '<span class="gl-badge other watch">Watch-only</span>'}</span><button type="button" class="mini wl-more" data-more="${esc(a.address)}" aria-label="Options for ${esc(a.nickname)}">⋯</button></li>`;
 function walletsPanel() {
   const list = listAccounts(), hasGame = list.some(a => a.role === 'game');
-  return panel(`<div class="card-label">WATCH-ONLY ADDRESSES</div><h3>Addresses you follow</h3>
-  <p class="muted">Public addresses only: balances and activity, no spending. Wallets you create or restore above appear here automatically.</p>
-  ${list.length ? `<ul class="wl-list">${list.map(a => `<li><div><b>${esc(a.nickname)}</b><span class="mono">${esc(shortAddr(a.address))}</span></div><span class="gl-badge ${a.role}">${ROLE[a.role]}</span><button class="mini" data-rename-acct="${esc(a.address)}" aria-label="Rename ${esc(a.nickname)}">Rename</button>${a.role === 'main' ? '' : `<button class="mini" data-move-acct="${esc(a.id)}" data-dir="-1" aria-label="Move ${esc(a.nickname)} up">↑</button><button class="mini" data-move-acct="${esc(a.id)}" data-dir="1" aria-label="Move ${esc(a.nickname)} down">↓</button><button class="mini danger" data-remove-acct="${esc(a.id)}" aria-label="Remove ${esc(a.nickname)}">Remove</button>`}</li>`).join('')}</ul>` : '<p class="muted">None yet.</p>'}
-  ${list.length < MAX_ACCOUNTS ? `<form id="wl-add" class="gl-add wl-add" novalidate><div class="wl-row"><div><label class="input-label" for="wl-nick">NICKNAME</label><input id="wl-nick" maxlength="24" value="${hasGame ? '' : 'Game wallet'}" autocomplete="off"/></div><div><label class="input-label" for="wl-role">TYPE</label><select id="wl-role">${hasGame ? '' : '<option value="game">Game wallet</option>'}<option value="other">Other wallet</option></select></div></div>
+  const own = list.filter(a => ownAddrs.has(a.address)), watch = list.filter(a => !ownAddrs.has(a.address));
+  return panel(`<div class="card-label">PORTFOLIO</div><h3>Your wallets and addresses you follow</h3>
+  <p class="muted">Wallets you create or import are listed first. Watch-only addresses are below: balances and activity, no keys, no spending.</p>
+  <div class="wl-total" id="wl-total" aria-live="polite"><span class="wl-total-h" id="wl-total-h">Portfolio total</span><b><span id="wl-total-noid">—</span> <small>NOID</small></b><span class="wl-total-usd" id="wl-total-usd"></span>
+   <dl class="wl-split"><div><dt>Your wallets <small>created or imported</small></dt><dd id="wl-own-noid">—</dd></div><div><dt>Watch-only</dt><dd id="wl-watch-noid">—</dd></div></dl><small class="wl-total-note" id="wl-total-note">Adding up…</small></div>
+  ${own.length ? `<h4 class="wl-sec">Your wallets <small>created or imported</small></h4><ul class="wl-list" id="wl-own-list">${own.map(a => rowHtml(a, true)).join('')}</ul>` : ''}
+  <h4 class="wl-sec">Watch-only</h4>${watch.length ? `<ul class="wl-list" id="wl-list">${watch.map(a => rowHtml(a, false)).join('')}</ul>` : '<p class="muted">No watch-only addresses yet.</p>'}
+  ${list.length ? '<p class="help wl-hint">Tap a wallet to see it on its own. Drag the handle to change the order.</p>' : ''}
+  ${list.length < MAX_ACCOUNTS ? `<form id="wl-add" class="gl-add wl-add" novalidate><div class="wl-row"><div><label class="input-label" for="wl-nick">NICKNAME</label><input id="wl-nick" maxlength="24" value="${hasGame ? '' : 'Game wallet'}" autocomplete="off"/></div><div><label class="input-label" for="wl-role">TYPE</label><select id="wl-role">${hasGame ? '' : '<option value="game">Game wallet</option>'}<option value="mining">Mining wallet</option><option value="other">Other wallet</option></select></div></div>
+   <span class="input-label">ICON</span>${iconPicker('wl-add-icon', hasGame ? 'initials' : 'controller')}
    <label class="input-label" for="wl-addr">PUBLIC ADDRESS</label><textarea id="wl-addr" rows="2" placeholder="o1…" spellcheck="false" autocomplete="off"></textarea><p class="error" id="wl-error" role="alert"></p><button class="btn subtle" type="submit">Add address</button></form>` : ''}`, 'setup-explain wallets-panel');
 }
 
-const card = (w, unlocked) => `<article class="vx-card ${w.role}">
-  <div class="vx-card-top"><div><b>${esc(w.nickname)}</b><span class="gl-badge ${w.role}">${ROLE[w.role]}</span></div><span class="vx-lockstate">${unlocked ? 'Unlocked' : 'Locked'}</span></div>
-  <div class="mono vx-addr">${esc(w.addresses[0].address)}</div>
+const MICRO = 1_000_000n;
+const fmtNoid = m => { const w = m / MICRO, f = (m % MICRO).toString().padStart(6, '0').replace(/0+$/, ''); return w.toLocaleString('en-US') + (f ? '.' + f : ''); };
+const balCache = new Map();
+async function balanceOf(addr) {
+  const c = balCache.get(addr); if (c && Date.now() - c.at < 30e3) return c.micro;
+  let micro = null;
+  try { const d = await apiGet('/api/explorer/address?id=' + encodeURIComponent(addr)), b = d.data || d;
+    if (typeof b.balanceMicro === 'string' && /^\d+$/.test(b.balanceMicro) && b.balanceProvenance === 'node-verified') micro = BigInt(b.balanceMicro); } catch {}
+  balCache.set(addr, { micro, at: Date.now() }); return micro;
+}
+const fmtUsd = m => { const p = lastPrice(); return p && m !== null ? (Number(m) / 1e6 * Number(p.usd)).toLocaleString('en-US', { style: 'currency', currency: 'USD' }) : ''; };
+async function totals(box) {
+  const own = new Set(); try { for (const w of await V.wallets()) for (const x of w.addresses || []) own.add(x.address); } catch {}
+  const rows = [...box.querySelectorAll('.wl-list li[data-addr]')], all = [...new Set([...rows.map(r => r.dataset.addr), ...own])];
+  const got = new Map(await Promise.all(all.map(async a => [a, await balanceOf(a)])));
+  if (!box.isConnected) return;
+  rows.forEach(r => { const m = got.get(r.dataset.addr), cell = r.querySelector('.wl-bal'), mine = own.has(r.dataset.addr), badge = r.querySelector('.gl-badge');
+    if (cell) cell.textContent = m === null ? '—' : fmtNoid(m) + ' NOID';
+  });
+  let sum = 0n, ownSum = 0n, watchSum = 0n, n = 0, nOwn = 0, nWatch = 0;
+  for (const a of all) { const m = got.get(a); if (m === null) continue; sum += m; n++; if (own.has(a)) { ownSum += m; nOwn++; } else { watchSum += m; nWatch++; } }
+  const nOwnAll = all.filter(a => own.has(a)).length, nWatchAll = all.length - nOwnAll;
+  const set = (id, t) => { if (el(id)) el(id).textContent = t; };
+  set('wl-total-h', `Portfolio total · ${all.length} address${all.length === 1 ? '' : 'es'}`);
+  set('wl-total-noid', n ? fmtNoid(sum) : '—'); set('wl-total-usd', n ? fmtUsd(sum) : '');
+  const nA = k => `${k} address${k === 1 ? '' : 'es'}`;
+  set('wl-own-noid', !nOwnAll ? 'None yet' : nOwn ? `${fmtNoid(ownSum)} NOID · ${nA(nOwnAll)}` : '—');
+  set('wl-watch-noid', !nWatchAll ? 'None' : nWatch ? `${fmtNoid(watchSum)} NOID · ${nA(nWatchAll)}` : '—');
+  set('wl-total-note', !all.length ? 'No addresses yet.' : !n ? 'Balances not available right now.' : n < all.length ? `${n} of ${all.length} counted: the rest are still being checked by our node.` : 'Checked by our node.');
+}
+
+const card = (w, unlocked) => `<article class="vx-card ${w.role}" data-id="${esc(w.id)}">
+  <div class="vx-card-top">${grip(w.nickname)}${walletIcon(w.role === 'main' ? 'initials' : defaultIcon(w.role), w.nickname)}<div><b>${esc(w.nickname)}</b><span class="gl-badge ${w.role}">${ROLE[w.role]}</span></div><span class="vx-lockstate">${unlocked ? 'Unlocked' : 'Locked'}</span></div>
+  <div class="mono vx-addr" data-addr="${esc(w.addresses[0].address)}" title="${esc(w.addresses[0].address)}">${esc(midShort(w.addresses[0].address))}</div>
   <div class="vx-keyid small"><span>KEY ID</span><b>${esc(w.keyId)}</b></div>
   ${pendingBackups().includes(w.id) ? `<p class="vx-warn" role="alert">Master key backup not confirmed. View it now and write it down.</p>` : ''}
-  <div class="vx-actions"><button class="mini" data-rename="${esc(w.id)}" data-nick="${esc(w.nickname)}">Rename</button><button class="mini" data-category="${esc(w.id)}">Category</button><button class="mini" data-move="${esc(w.id)}" data-dir="-1" aria-label="Move ${esc(w.nickname)} up">↑</button><button class="mini" data-move="${esc(w.id)}" data-dir="1" aria-label="Move ${esc(w.nickname)} down">↓</button><button class="mini" data-receive="${esc(w.id)}">Receive</button><button class="mini danger" data-remove-wallet="${esc(w.id)}">Remove</button>${unlocked ? `<button class="mini" data-reveal="${esc(w.id)}">View backup key</button>` : ''}<button class="mini" data-copy-addr="${esc(w.addresses[0].address)}">Copy address</button></div></article>`;
+  <div class="vx-actions"><button class="mini" data-rename="${esc(w.id)}" data-nick="${esc(w.nickname)}">Rename</button><button class="mini" data-category="${esc(w.id)}">Category</button><button class="mini" data-receive="${esc(w.id)}">Receive</button><button class="mini danger" data-remove-wallet="${esc(w.id)}">Remove</button>${unlocked ? `<button class="mini" data-reveal="${esc(w.id)}">View backup key</button>` : ''}<button class="mini" data-copy-addr="${esc(w.addresses[0].address)}">Copy address</button></div></article>`;
 
 function categoryFlow(ws, w, refresh) {
   const custom = [...new Set(ws.map(x => x.category).filter(Boolean))];
@@ -83,18 +135,32 @@ ${location.protocol === 'p1w:' ? '' : `   <a class="onboard-card" href="/desktop
     if (el('vx-extension')) el('vx-extension').onclick = async () => {
       let hash = ''; try { const m = await (await fetch('/downloads/manifest.json', { redirect: 'error', cache: 'no-store' })).json(); hash = m.files['parano1d-world-extension.zip']?.sha256 || ''; } catch {}
       modal(`<div class="eyebrow brand-eyebrow"><img src="/parano1d-emblem.png" alt="" width="16" height="16"/>Parano1d World · Chrome extension</div><h2>Install the extension</h2>
-        <ol class="gl-steps"><li><a class="btn primary aslink" href="/downloads/parano1d-world-extension.zip" download>Download extension (.zip)</a></li><li>Unzip it. In Chrome open <b class="mono">chrome://extensions</b> and turn on <b>Developer mode</b>.</li><li>Click <b>Load unpacked</b> and choose the unzipped folder. Pin <b>Parano1d World</b> from the puzzle menu.</li><li>Click <b>Link wallet</b> in the extension, then confirm here with your PIN.</li></ol>
-        ${hash ? `<p class="help">SHA-256 <span class="mono">${esc(hash)}</span></p>` : ''}<p class="muted">The extension never holds keys. Payments are always confirmed here with your PIN.</p>
+        ${installHtml({ hash })}<p class="muted">The extension never holds keys. Payments are always confirmed here with your PIN.</p>
         <div class="gl-actions"><a class="btn subtle aslink" href="#ExtensionLink">Link extension now</a></div>`, { label: 'Install the Chrome extension' });
     };
     const bindWatch = () => {
-      el('wallets').querySelectorAll('[data-move-acct]').forEach(b => b.onclick = () => { moveAccount(b.dataset.moveAcct, Number(b.dataset.dir)); setHTML(el('wallets'), walletsPanel()); bindWatch(); });
-      el('wallets').querySelectorAll('[data-rename-acct]').forEach(b => b.onclick = () => { const a = listAccounts().find(x => x.address === b.dataset.renameAcct); if (!a) return;
-        modal(`<div class="eyebrow">WALLET</div><h2>Rename</h2><form id="wl-ren" novalidate><label class="input-label" for="wl-ren-nick">NICKNAME</label><input id="wl-ren-nick" maxlength="24" value="${esc(a.nickname)}" autocomplete="off"/><p class="error" id="wl-ren-error" role="alert"></p><button class="btn primary" type="submit">Save</button></form>`, { label: 'Rename wallet' });
-        el('wl-ren').onsubmit = e => { e.preventDefault(); if (!renameAccount(a.address, el('wl-ren-nick').value)) { el('wl-ren-error').textContent = 'Nickname: 1–24 letters, numbers, spaces, . _ \' -'; return; } closeModal(); setHTML(el('wallets'), walletsPanel()); bindWatch(); }; });
-      el('wallets').querySelectorAll('[data-remove-acct]').forEach(b => b.onclick = () => { removeAccount(b.dataset.removeAcct); setHTML(el('wallets'), walletsPanel()); bindWatch(); });
+      const redraw = () => { setHTML(el('wallets'), walletsPanel()); bindWatch(); };
+      const ids = () => [...el('wallets').querySelectorAll('.wl-list li[data-id]:not(.is-main)')].map(li => li.dataset.id);
+      totals(el('wallets')); for (const id of ['wl-own-list', 'wl-list']) if (el(id)) dragSort(el(id), 'li[data-id]', () => reorderAccounts(ids()));
+      V.wallets().then(ws => { const next = new Set(ws.flatMap(w => (w.addresses || []).map(x => x.address)));
+        if (el('wallets') && (next.size !== ownAddrs.size || [...next].some(x => !ownAddrs.has(x)))) { ownAddrs = next; redraw(); } }).catch(() => {});
+      el('wallets').querySelectorAll('[data-more]').forEach(b => b.onclick = () => { const a = listAccounts().find(x => x.address === b.dataset.more); if (!a) return;
+        modal(`<div class="eyebrow">WATCHED WALLET</div><h2>${esc(a.nickname)}</h2><p class="mono wl-full">${esc(a.address)}</p>
+          <div class="gl-actions"><a class="btn primary aslink" href="#Explorer/address/${esc(a.address)}" id="wl-m-open">View on its own</a><button class="btn subtle" id="wl-m-copy">Copy address</button><button class="btn subtle" id="wl-m-ren">Rename</button><button class="btn subtle" id="wl-m-icon">Icon</button>${a.role === 'main' ? '' : '<button class="btn subtle danger" id="wl-m-del">Remove</button>'}</div>`, { label: `Options for ${a.nickname}` });
+        el('wl-m-open').onclick = () => closeModal();
+        el('wl-m-copy').onclick = async () => { try { await copyText(a.address); el('wl-m-copy').textContent = 'Copied'; } catch { el('wl-m-copy').textContent = 'Copy failed'; } };
+        if (el('wl-m-del')) el('wl-m-del').onclick = () => { removeAccount(a.id); closeModal(); redraw(); };
+        el('wl-m-icon').onclick = () => { modal(`<div class="eyebrow">WALLET</div><h2>Choose an icon</h2>${iconPicker('wl-pick', a.icon)}`, { label: 'Choose an icon' });
+          bindPicker('wl-pick', v => { setAccountIcon(a.address, v); closeModal(); redraw(); }); };
+        el('wl-m-ren').onclick = () => {
+          modal(`<div class="eyebrow">WALLET</div><h2>Rename</h2><form id="wl-ren" novalidate><label class="input-label" for="wl-ren-nick">NICKNAME</label><input id="wl-ren-nick" maxlength="24" value="${esc(a.nickname)}" autocomplete="off"/><p class="error" id="wl-ren-error" role="alert"></p><button class="btn primary" type="submit">Save</button></form>`, { label: 'Rename wallet' });
+          el('wl-ren').onsubmit = e => { e.preventDefault(); if (!renameAccount(a.address, el('wl-ren-nick').value)) { el('wl-ren-error').textContent = 'Nickname: 1–24 letters, numbers, spaces, . _ \' -'; return; } closeModal(); redraw(); }; };
+      });
       const f = el('wl-add'); if (!f) return;
-      f.onsubmit = e => { e.preventDefault(); const r = addAccount({ nickname: el('wl-nick').value, address: el('wl-addr').value, role: el('wl-role').value });
+      let addIcon = el('wl-add-icon')?.querySelector('.selected')?.dataset.icon || 'initials', picked = false;
+      bindPicker('wl-add-icon', v => { addIcon = v; picked = true; });
+      el('wl-role').onchange = () => { if (picked) return; addIcon = defaultIcon(el('wl-role').value); el('wl-add-icon').querySelectorAll('[data-icon]').forEach(x => { x.classList.toggle('selected', x.dataset.icon === addIcon); x.setAttribute('aria-checked', String(x.dataset.icon === addIcon)); }); };
+      f.onsubmit = e => { e.preventDefault(); const r = addAccount({ nickname: el('wl-nick').value, address: el('wl-addr').value, role: el('wl-role').value, icon: addIcon });
         if (!r.ok) { if (r.secret) el('wl-addr').value = ''; el('wl-error').textContent = r.error; return; }
         setHTML(el('wallets'), walletsPanel()); bindWatch(); };
     };
@@ -104,7 +170,7 @@ ${location.protocol === 'p1w:' ? '' : `   <a class="onboard-card" href="/desktop
       const html = await vaultSection(ctx);
       if (ctx.current() !== 'Wallet' || !el('vx-root') || !el('wallets')) return;
       setHTML(el('vx-root'), html);
-      ctx.state.address = (await import('./shared.js?v=20261122b-v252-cacc9602f-0338806c3f')).readAddress();
+      ctx.state.address = (await import('./shared.js?v=20261122b-v252-c9951b958-05b0ba3e2c')).readAddress();
       if (ctx.current() !== 'Wallet' || !el('vx-root') || !el('wallets')) return;
       setHTML(el('wallets'), walletsPanel()); bindWatch();
       const on = (id, fn) => { const n = el(id); if (n) n.onclick = fn; };
@@ -127,7 +193,7 @@ ${location.protocol === 'p1w:' ? '' : `   <a class="onboard-card" href="/desktop
         el('vx-ren').onsubmit = async e => { e.preventDefault(); const n = el('vx-ren-nick').value.trim();
           try { await V.renameWallet(w.id, n); renameAccount(w.addresses[0].address, n); closeModal(); refresh(); } catch (x) { el('vx-ren-error').textContent = x.message; } };
       });
-      el('vx-root').querySelectorAll('[data-move]').forEach(b => b.onclick = async () => { await V.moveWallet(b.dataset.move, Number(b.dataset.dir)); refresh(); });
+      el('vx-root').querySelectorAll('.vx-grid').forEach(g => dragSort(g, 'article.vx-card', () => V.reorderWallets([...el('vx-root').querySelectorAll('article.vx-card[data-id]')].map(c => c.dataset.id))));
       el('vx-root').querySelectorAll('[data-copy-addr]').forEach(b => b.onclick = async () => { try { await copyText(b.dataset.copyAddr); b.textContent = 'Copied'; } catch { b.textContent = 'Copy blocked'; } });
     };
     refresh();

@@ -3,7 +3,7 @@ export const notifySupported = () => typeof window !== 'undefined' && 'Notificat
 export const notifyOn = () => { try { return notifySupported() && localStorage.getItem(KEY) === 'on' && Notification.permission === 'granted'; } catch { return false; } };
 
 const KINDS_KEY = 'p1w_notify_kinds_v1';
-export const NOTIFY_KINDS = [['recv-noid', 'NOID received'], ['sent-noid', 'NOID payment confirmed'], ['sent-token', 'Token transfer confirmed'], ['sent-nft', 'NFT transfer confirmed']];
+export const NOTIFY_KINDS = [['recv-noid', 'NOID received'], ['sent-noid', 'NOID payment confirmed'], ['sent-token', 'Token transfer confirmed'], ['sent-nft', 'NFT transfer confirmed'], ['trade-done', 'Trade confirmed'], ['stake-unlock', 'Staked ONE unlocked'], ['stake-reward', 'Staking reward received']];
 const kinds = () => { try { const v = JSON.parse(localStorage.getItem(KINDS_KEY) || '{}'); return v && typeof v === 'object' && !Array.isArray(v) ? v : {}; } catch { return {}; } };
 export const kindOn = k => kinds()[k] !== false;
 export function setKind(k, on) { if (!NOTIFY_KINDS.some(([id]) => id === k)) return; try { localStorage.setItem(KINDS_KEY, JSON.stringify({ ...kinds(), [k]: Boolean(on) })); } catch {} }

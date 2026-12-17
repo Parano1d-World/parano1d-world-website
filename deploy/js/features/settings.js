@@ -1,33 +1,37 @@
-import * as Sealed from '../core/sealed.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { IS_DESKTOP_APP } from '../core/flags.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { privacy, isCustom, setLevel, setSwitch, resetSwitches, switchesHere, levelText } from '../core/privacy-level.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { verifierStatus, localVerifyOn, setLocalVerify } from '../core/local-verifier.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { onlineDelivery, setOnlineDelivery, SETUP_NOTE } from '../core/chat-delivery.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { artworkOn, setArtwork } from '../core/holdings.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { notifyOn, setNotify, notifyBlockedReason, NOTIFY_KINDS, kindOn, setKind } from '../core/notify.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { largePaySettings, setLargePay } from '../core/large-payment.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { ARTWORK_NOTE } from './asset-views.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { LANGS, langChoice, setLang, t as tr } from '../core/i18n.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { navPrefs, saveNav, resetNav, navLabel, LOCKED } from '../core/nav-prefs.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { isParanoid, setParanoid, getTheme, setTheme, THEMES, THEME_LABELS } from '../core/theme.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { switchParanoid } from '../core/paranoid-profile.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { KEYS, loadRaw } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { svgIcon } from '../core/icons.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { CAPABILITIES, LABELS } from '../core/capabilities.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { editAddress, readAddress, maskAddr } from './shared.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { hasConsent, revokeConsent } from './consent.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { VERSION } from '../core/version.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { avatarPage, attachAvatarPage, editorPage, attachEditor } from './avatar-ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { myAvatarHTML } from '../core/avatar.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as Sealed from '../core/sealed.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { IS_DESKTOP_APP } from '../core/flags.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { copyText } from '../core/clipboard.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { privacy, isCustom, setLevel, setSwitch, resetSwitches, switchesHere, levelText } from '../core/privacy-level.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { verifierStatus, localVerifyOn, setLocalVerify } from '../core/local-verifier.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { onlineDelivery, setOnlineDelivery, SETUP_NOTE } from '../core/chat-delivery.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { artworkOn, setArtwork } from '../core/holdings.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { notifyOn, setNotify, notifyBlockedReason, NOTIFY_KINDS, kindOn, setKind } from '../core/notify.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { largePaySettings, setLargePay } from '../core/large-payment.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { ARTWORK_NOTE } from './asset-views.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { LANGS, langChoice, setLang, t as tr } from '../core/i18n.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { navPrefs, saveNav, resetNav, navLabel, LOCKED } from '../core/nav-prefs.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { isParanoid, setParanoid, getTheme, setTheme, THEMES, THEME_LABELS } from '../core/theme.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { switchParanoid } from '../core/paranoid-profile.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { KEYS, loadRaw } from '../core/store.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from '../core/vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { svgIcon } from '../core/icons.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { CAPABILITIES, LABELS } from '../core/capabilities.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { editAddress, readAddress, maskAddr } from './shared.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { hasConsent, revokeConsent } from './consent.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { VERSION } from '../core/version.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { avatarPage, attachAvatarPage, editorPage, attachEditor } from './avatar-ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { myAvatarHTML } from '../core/avatar.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { connectionsBody, attachConnections } from './connections.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { moveBody, attachMove } from './move-ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const ic = (key, wi = '', cls = '') => `<span class="st-ic${wi ? '' : ' st-socket'}${cls ? ' ' + cls : ''}" aria-hidden="true"${wi ? ` data-wi="${wi}"` : ''}>${svgIcon(key)}</span>`;
 const sec = (title, rows) => `<h2 class="st-sec">${esc(title)}</h2><div class="panel st-list">${rows.join('')}</div>`;
 const link = (href, key, wi, title, desc, extra = '') => `<a class="st-row st-link" href="${href}"${extra}>${ic(key, wi)}<span class="st-txt"><b>${esc(title)}</b>${desc ? `<small>${esc(desc)}</small>` : ''}</span><span class="st-chev" aria-hidden="true">›</span></a>`;
 const toggle = (id, key, wi, title, desc, on, { disabled = false, descId = '' } = {}) => `<div class="st-row">${ic(key, wi)}<span class="st-txt"><b id="${id}-l">${esc(title)}</b><small${descId ? ` id="${descId}"` : ''}>${esc(desc)}</small></span><button type="button" class="st-switch" id="${id}" role="switch" aria-checked="${on}" aria-labelledby="${id}-l"${disabled ? ' disabled' : ''}><span></span></button></div>`;
+const watchShort = a => (a.length > 24 ? `${a.slice(0, 10)}\u2026${a.slice(-8)}` : a);
 const row = (key, wi, title, desc, control = '', { descId = '', danger = false } = {}) => `<div class="st-row${danger ? ' st-danger' : ''}">${ic(key, wi)}<span class="st-txt"><b>${esc(title)}</b>${desc || descId ? `<small${descId ? ` id="${descId}"` : ''}>${esc(desc)}</small>` : ''}</span>${control}</div>`;
 const header = (key, wi, title, line) => `<header class="st-head">${ic(key, wi, 'st-head-ic')}<div><h1>${esc(title)}</h1><p>${esc(line)}</p></div></header>`;
 const back = '<a class="st-back" href="#Settings">‹ Settings</a>';
@@ -35,6 +39,8 @@ const back = '<a class="st-back" href="#Settings">‹ Settings</a>';
 const PAGES = {
   ...(true ? { Privacy: { key: 'Shield', wi: 'privacy', title: 'Privacy level', line: IS_DESKTOP_APP ? 'What our servers, peers and the picture server see.' : 'What our node and the picture server see.', desc: 'Private, Fast or Custom' } } : {}),
   Wallet: { key: 'Wallet', wi: 'dome', title: 'Wallet', line: 'Keep your wallet locked, backed up and organized.', desc: 'Lock, backup and your accounts' },
+  Move: { key: 'Phone', wi: 'dome', title: 'Move or sync devices', line: 'Keep the same wallets, contacts, chats and settings on your devices. No server involved.', desc: 'Move to a new device, or sync the ones you use' },
+  Connections: { key: 'Link', wi: 'network', title: 'Connections', line: 'Sites, linked wallets and mining computers connected here.', desc: 'See what\'s connected and disconnect' },
   Chat: { key: 'Chat', wi: 'comms', title: 'Chat', line: 'Private messages, signed by your wallet.', desc: 'Your contacts and how messages travel' },
   NFTs: { key: 'NFTs', wi: 'nfts', title: 'NFTs', line: 'Every picture is checked against the blockchain.', desc: 'Show or hide NFT pictures' },
   Network: { key: 'Network', wi: 'network', title: 'Network', line: 'How this device connects and checks the blockchain.', desc: 'Offline mode and checking the chain' },
@@ -89,8 +95,8 @@ function wallet(ctx) {
      link('#Contacts', 'Contacts', 'squad', 'Contacts', 'Names for the addresses you pay'),
    ])}
    ${sec('Tracked public address', [
-     row('Eye', '', 'Watched address', ctx.state.address ? ctx.state.address : 'None added. A public address to watch: balances and activity, no spending.',
-       `<span class="st-ctl"><button class="mini" id="edit-settings">${ctx.state.address ? 'Edit' : 'Add'}</button>${ctx.state.address ? '<button class="mini danger" id="remove-address">Remove</button>' : ''}</span>`),
+     row('Eye', '', 'Watched address', ctx.state.address ? watchShort(ctx.state.address) : 'None added. A public address to watch: balances and activity, no spending.',
+       `<span class="st-ctl">${ctx.state.address ? '<button class="mini" id="copy-watched" aria-label="Copy the whole watched address">Copy</button>' : ''}<button class="mini" id="edit-settings">${ctx.state.address ? 'Edit' : 'Add'}</button>${ctx.state.address ? '<button class="mini danger" id="remove-address">Remove</button>' : ''}</span>`),
    ])}`;
 }
 function chat() {
@@ -187,7 +193,7 @@ function privacyPage() {
    <div class="panel st-list">${row('Settings', '', 'Reset to defaults', 'Puts only these four switches back to the level\'s preset. Keys, wallets, contacts and payments are never touched.', `<button class="mini" id="pl-reset" ${isCustom(v) ? '' : 'disabled'}>Reset</button>`)}</div>
    <p class="muted st-foot">A VPN hides your IP address from our nodes and from blockchain peers. It doesn't hide the addresses you look up in Fast.</p>`;
 }
-const BODY = { Privacy: privacyPage, Wallet: wallet, Chat: chat, NFTs: nfts, Network: network, Appearance: appearance, Menu: menuTabs, About: about };
+const BODY = { Move: moveBody, Connections: connectionsBody, Privacy: privacyPage, Wallet: wallet, Chat: chat, NFTs: nfts, Network: network, Appearance: appearance, Menu: menuTabs, About: about };
 
 let themeHooked = false, syncRef = () => {};
 function wireUnlock() {
@@ -243,6 +249,8 @@ export default {
     if (ctx.params?.[0] === 'Avatar') return void attachAvatarPage();
     if (ctx.params?.[0] === 'AvatarEdit') return void attachEditor();
     if (!page) { fillWalletCard(); return; }
+    if (page === 'Connections') return void attachConnections();
+    if (page === 'Move') return void attachMove();
     if (page === 'Privacy') {
       const redraw = () => ctx.rerender();
       el('pl-private')?.addEventListener('click', () => { setLevel('private'); redraw(); });
@@ -261,7 +269,7 @@ export default {
       if (el('set-large-pay-noid')) el('set-large-pay-noid').onchange = e => { const v = e.target.value.trim(); if (/^\d{1,9}$/.test(v)) setLargePay({ noid: String(Number(v)) }); else e.target.value = largePaySettings().noid; };
       document.querySelectorAll('[data-nkind]').forEach(c => c.onchange = () => setKind(c.dataset.nkind, c.checked));
       flip('set-notify', async (on, b) => { const got = await setNotify(on); b.setAttribute('aria-checked', String(got)); const kb = el('set-notify-kinds'); if (kb) kb.hidden = !got; if (on && !got) el('set-notify-note').textContent = notifyBlockedReason() || 'Not turned on: the browser didn\u2019t allow notifications.'; });
-      el('change-pin').onclick = () => import('./vault-ui.js?v=20261122b-v252-cacc9602f-0338806c3f').then(m => m.changePinFlow());
+      el('change-pin').onclick = () => import('./vault-ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c').then(m => m.changePinFlow());
       (async () => {
         const k = await V.keyPassphrase(), open = V.state().unlocked, n = el('kp-note'), c = el('kp-ctl'), t = el('set-kp-every'), tn = el('kp-every-note'); if (!n) return;
         n.textContent = k.on ? 'On · asked at every unlock. Your keys are sealed with it as well as your password (Argon2id, 64 MiB). It is never stored; forget it and only your master key restores the wallet.'
@@ -272,23 +280,24 @@ export default {
         if (!open && !k.on) n.textContent += ' Unlock the wallet to turn it on.';
         t.setAttribute('aria-checked', String(k.every)); t.disabled = !k.on; tn.textContent = !k.on ? 'Off. Turn on the key passphrase first.' : k.every ? 'On: every payment, swap and link needs the key passphrase as well as the PIN.' : 'Off: the PIN approves; the key passphrase is asked at unlock.';
         tn.classList.toggle('st-on', k.every); tn.classList.toggle('st-off', !k.every);
-        const go = kind => import('./vault-ui.js?v=20261122b-v252-cacc9602f-0338806c3f').then(m => m.keyPassphraseFlow(kind, () => ctx.rerender()));
+        const go = kind => import('./vault-ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c').then(m => m.keyPassphraseFlow(kind, () => ctx.rerender()));
         for (const [id, kind] of [['kp-on', 'on'], ['kp-change', 'change'], ['kp-off', 'off'], ['kp-forgot', 'forgot']]) if (el(id)) el(id).onclick = () => go(kind);
         t.onclick = () => { if (!t.disabled) go(k.every ? 'every-off' : 'every-on'); };
       })();
       if (el('st-lock')) el('st-lock').onclick = () => { V.lock(); ctx.rerender(); };
       el('edit-settings').onclick = () => editAddress(ctx);
+      if (el('copy-watched')) el('copy-watched').onclick = async () => { const b = el('copy-watched'); try { await copyText(ctx.state.address); b.textContent = 'Copied'; } catch { b.textContent = 'Copy failed'; } setTimeout(() => { b.textContent = 'Copy'; }, 1600); };
       if (el('remove-address')) el('remove-address').onclick = () => { ctx.setAddress(''); ctx.rerender(); };
     }
     if (page === 'Chat') flip('set-chat-online', on => setOnlineDelivery(on));
     if (page === 'About' && el('st-fp')) el('st-fp').onclick = async () => {
       const n = el('st-fp-note'), b = el('st-fp'); b.disabled = true; n.textContent = 'Checking…';
-      try { const { compareWithGithub, FINGERPRINT_TEXT } = await import('../core/code-fingerprint.js?v=20261122b-v252-cacc9602f-0338806c3f'); const r = await compareWithGithub();
+      try { const { compareWithGithub, FINGERPRINT_TEXT } = await import('../core/code-fingerprint.js?v=20261122b-v252-c9951b958-05b0ba3e2c'); const r = await compareWithGithub();
         n.textContent = `This page ${r.mine.slice(0, 12)}…${r.mine.slice(-8)}${r.github ? ` · GitHub ${r.github.slice(0, 12)}…${r.github.slice(-8)}` : ''}. ${FINGERPRINT_TEXT[r.state]}`;
         n.classList.toggle('st-on', r.state === 'match'); n.classList.toggle('st-off', r.state === 'differs'); }
       catch (e) { n.textContent = e.message; } finally { b.disabled = false; } };
     if (page === 'About' && el('st-del')) el('st-del').onclick = async () => {
-      const [{ deleteDataFlow }, W, B] = await Promise.all([import('./vault-ui.js?v=20261122b-v252-cacc9602f-0338806c3f'), import('./wallet-send.js?v=20261122b-v252-cacc9602f-0338806c3f'), import('../core/payment-busy.js?v=20261122b-v252-cacc9602f-0338806c3f')]);
+      const [{ deleteDataFlow }, W, B] = await Promise.all([import('./vault-ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c'), import('./wallet-send.js?v=20261122b-v252-c9951b958-05b0ba3e2c'), import('../core/payment-busy.js?v=20261122b-v252-c9951b958-05b0ba3e2c')]);
       deleteDataFlow({ pending: W.pendingList, busy: B.paymentBusy });
     };
     if (page === 'About' && el('st-uninstall')) el('st-uninstall').onclick = async () => {
@@ -321,7 +330,7 @@ export default {
         n.textContent = bound ? 'On: a copy of the wallet file can\u2019t be opened on another computer. After a system reinstall or on a new computer, only your master key restores it.'
           : !st.available ? 'Not available: this computer has no keystore the wallet can use.' : !has ? 'Create or restore a wallet first.' : !V.state().unlocked ? 'Unlock the wallet to change this.'
           : 'Off. When on, a copy of the wallet file can\u2019t be opened on another computer, and only your master key restores the wallet after a system reinstall or on a new computer.';
-        t.onclick = async () => { const { deviceBoundFlow } = await import('./vault-ui.js?v=20261122b-v252-cacc9602f-0338806c3f'); deviceBoundFlow(!bound, () => ctx.rerender()); }; })();
+        t.onclick = async () => { const { deviceBoundFlow } = await import('./vault-ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c'); deviceBoundFlow(!bound, () => ctx.rerender()); }; })();
       if (el('set-local-verify')) verifierStatus().then(st => { const n = el('lv-note'), t = el('set-local-verify'); if (!n || !t) return;
         t.disabled = !st.available; t.setAttribute('aria-checked', String(localVerifyOn())); n.textContent = st.available ? `On by default. Runs the Parano1d node program on this computer (the same one the phones use): it talks to mainnet peers and checks the chain, receipts and balances itself. The first sync downloads about 85 MB and takes a few minutes.${st.accepted ? ` Verified up to block ${Number(st.accepted.height).toLocaleString()}.` : ''}` : st.selfTest === 'pending' ? 'Checking the verifier on this computer…' : st.offered && ['failed', 'missing'].includes(st.selfTest) ? 'The verifier on this computer did not pass its self-test, so nothing is labelled verified on this device. The app repairs it in the background, at most once an hour. Until then receipts and balances are checked by the Parano1d World node and labelled that way.' : 'Not included in this build yet. Receipts and balances are checked by our node and labelled that way.';
         flip('set-local-verify', on => setLocalVerify(on)); });

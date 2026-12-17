@@ -1,5 +1,5 @@
-import { deriveAddress, keyId, newMaster, hexToMaster, masterToHex } from '../engine/noid-keys.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { argon2idAsync } from '../vendor/argon2.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { deriveAddress, keyId, newMaster, hexToMaster, masterToHex } from '../engine/noid-keys.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { argon2idAsync } from '../vendor/argon2.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 export const FORMAT = 'parano1d-world/vault-v1';
 export const ARGON = Object.freeze({ m: 19456, t: 2, p: 1 });
@@ -22,7 +22,8 @@ const emit = () => listeners.forEach(f => { try { f(state()); } catch {} });
 
 let mem = null;
 export function setStorageForTests(s) { mem = s; }
-function idb(mode, fn) {
+async function idb(mode, fn) {
+  if (mode === 'readonly') try { if (indexedDB.databases && !(await indexedDB.databases()).some(d => d.name === IDB)) return null; } catch {}
   return new Promise(resolve => {
     try { const r = indexedDB.open(IDB, 1); r.onupgradeneeded = () => r.result.createObjectStore('v'); r.onerror = () => resolve(null);
       r.onsuccess = () => { const db = r.result; db.onversionchange = () => db.close(); try { const tx = db.transaction('v', mode); const q = fn(tx.objectStore('v')); tx.oncomplete = () => { db.close(); resolve(q?.result ?? null); }; tx.onerror = () => { db.close(); resolve(null); }; } catch { db.close(); resolve(null); } };
@@ -317,18 +318,18 @@ export async function addWallet({ pin, nickname, role = 'game', importHex = null
     const { iv, ciphertext, ...pub } = w; return { wallet: pub, masterHex: masterToHex(master) };
   } finally { master.fill(0); }
 }
-export async function authorizeOperation(id, operation, expectedTxid) {
+export async function authorizeOperation(id, operation, expectedTxid, expectedLock = null) {
   if (!session) throw new Error('Unlock your wallet first.');
   const m = session.masters.get(id); if (!m) throw new Error('Wallet not found.');
-  touch(); const { engine } = await import('../engine/engine.js?v=20261122b-v252-cacc9602f-0338806c3f');
-  const r = await engine({ op: 'authorize', master_hex: Array.from(m, b => b.toString(16).padStart(2, '0')).join(''), operation, expected_txid: expectedTxid });
+  touch(); const { engine } = await import('../engine/engine.js?v=20261122b-v252-c9951b958-05b0ba3e2c');
+  const r = await engine({ op: 'authorize', master_hex: Array.from(m, b => b.toString(16).padStart(2, '0')).join(''), operation, expected_txid: expectedTxid, ...(expectedLock ? { expected_lock: expectedLock } : {}) });
   if (!r.ok) throw new Error(r.error || 'Authorization failed. Nothing was sent.');
   return r;
 }
 export async function chatIdentityOf(id) {
   if (!session) throw new Error('Unlock your wallet to use private chat.');
   const m = session.masters.get(id); if (!m) throw new Error('Wallet not found.');
-  touch(); const { chatIdentity } = await import('./chat-keys.js?v=20261122b-v252-cacc9602f-0338806c3f'); return chatIdentity(m);
+  touch(); const { chatIdentity } = await import('./chat-keys.js?v=20261122b-v252-c9951b958-05b0ba3e2c'); return chatIdentity(m);
 }
 export async function giftCardKeyHex(id, n) {
   if (!session) throw new Error('Unlock your wallet first.');
@@ -355,6 +356,12 @@ export async function setWalletCategory(id, category) {
   if (c && !nickOk(c)) throw new Error('Category: 1–24 letters, numbers, spaces, . _ \' -');
   const v = await load(); const w = v?.wallets.find(x => x.id === id); if (!w) throw new Error('Wallet not found.');
   if (c) w.category = c; else delete w.category; v.updated = Date.now(); await write(v); emit();
+}
+export async function reorderWallets(ids) {
+  const v = await load(); if (!v) return; const byId = new Map(v.wallets.map(w => [w.id, w])), out = [];
+  for (const id of Array.isArray(ids) ? ids : []) { const w = byId.get(id); if (w) { out.push(w); byId.delete(id); } }
+  const next = [...out, ...byId.values()]; if (next.every((w, i) => w === v.wallets[i])) return;
+  v.wallets = next; v.updated = Date.now(); await write(v); emit();
 }
 export async function moveWallet(id, dir) {
   const v = await load(); const i = v?.wallets.findIndex(x => x.id === id) ?? -1, j = i + (dir < 0 ? -1 : 1);

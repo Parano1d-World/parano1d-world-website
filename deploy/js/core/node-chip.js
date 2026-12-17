@@ -1,4 +1,4 @@
-import { setHTML } from './html.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { setHTML } from './html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const SYNC = '<svg class="nc-ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 0 1-13.7 5.6M4 12a8 8 0 0 1 13.7-5.6"/><path d="M18 2.8v3.9h-3.9M6 21.2v-3.9h3.9"/></svg>';
 const OK = '<i class="nc-dot" aria-hidden="true"></i>';

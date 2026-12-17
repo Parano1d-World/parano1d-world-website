@@ -1,11 +1,12 @@
-import { SEALED_DB } from '../core/sealed.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { keyGrid, keyDisplay, pinEntry, pinChooser } from '../core/secret-entry.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { addAccount, listAccounts, setMainNickname, shortAddr } from '../core/accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { KEYS, save, load, loadRaw } from '../core/store.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { maybeAskPrivacy } from './privacy-intro.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { SEALED_DB } from '../core/sealed.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { modal, closeModal } from '../core/ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from '../core/vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { keyGrid, keyDisplay, pinEntry, pinChooser } from '../core/secret-entry.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { addAccount, listAccounts, setMainNickname, shortAddr } from '../core/accounts.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { KEYS, save, load, loadRaw } from '../core/store.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 export const pendingBackups = () => { const v = load(KEYS.backupPending, []); return Array.isArray(v) ? v.filter(x => /^[a-f0-9]{16}$/.test(x)) : []; };
 export const markBackup = (id, pending) => save(KEYS.backupPending, pending ? [...new Set([...pendingBackups(), id])] : pendingBackups().filter(x => x !== id));
@@ -116,6 +117,7 @@ function backupStep(res, then) {
 }
 
 export async function restoreFileFlow(f, then = () => {}) {
+  { const t = then; then = w => { t(w); maybeAskPrivacy(); }; }
   const text = f.size < 200000 ? await f.text() : '';
   modal(`<div class="eyebrow">RESTORE BACKUP FILE</div><h2>${esc(f.name.slice(0, 60))}</h2><p class="muted">Enter the device password this backup was made with.</p><form id="vx-imp" novalidate><label class="input-label" for="vx-imp-pw">DEVICE PASSWORD</label><input id="vx-imp-pw" type="password" autocomplete="current-password"/><div id="vx-imp-kpbox" hidden><label class="input-label" for="vx-imp-kp">KEY PASSPHRASE</label><input id="vx-imp-kp" type="password" autocomplete="off"/></div><p class="error" id="vx-imp-error" role="alert"></p><button class="btn primary" type="submit">Restore</button></form>`, { label: 'Restore backup file' });
   el('vx-imp').onsubmit = async e => { e.preventDefault(); const pw = el('vx-imp-pw').value, kp = el('vx-imp-kpbox').hidden ? null : el('vx-imp-kp').value; el('vx-imp-pw').value = ''; el('vx-imp-kp').value = '';
@@ -127,6 +129,7 @@ function bindPurpose(get) { document.querySelectorAll('[data-purpose]').forEach(
 
 export function walletFlow(kind, then = () => {}, role = null) {
   const adding = kind.startsWith('add'), restoring = kind.endsWith('restore');
+  if (!adding) { const t = then; then = w => { t(w); maybeAskPrivacy(); }; }
   let purpose = kind === 'add-game' ? 'game' : role || (adding ? 'other' : null), grid = null, master = null, nick = '';
   const roleFor = () => (adding ? purpose : purpose === 'game' || purpose === 'mining' ? purpose : 'main');
   const flow = () => el('vx-flow');
@@ -142,7 +145,7 @@ export function walletFlow(kind, then = () => {}, role = null) {
     grid = keyGrid({ firstId: 'vx-master', onChange: async (v, full) => {
       const go = el('vx-restore-go'); if (go) go.disabled = !full;
       const out = el('vx-master-id'); if (!out) return;
-      out.textContent = full ? 'Key ID ' + (await import('../engine/noid-keys.js?v=20261122b-v252-cacc9602f-0338806c3f')).keyId(Uint8Array.from(v.match(/../g), h => parseInt(h, 16))) + ' · check it matches your backup' : '';
+      out.textContent = full ? 'Key ID ' + (await import('../engine/noid-keys.js?v=20261122b-v252-c9951b958-05b0ba3e2c')).keyId(Uint8Array.from(v.match(/../g), h => parseInt(h, 16))) + ' · check it matches your backup' : '';
     } });
     el('vx-master-slot').append(grid.root); grid.focus();
     if (adding) bindPurpose(p => { purpose = p; });
@@ -334,7 +337,7 @@ export function keyPassphraseFlow(kind, then = () => {}) {
 }
 
 export async function deleteDataFlow({ pending = () => [], busy = () => false } = {}) {
-  const E = await import('../core/erase.js?v=20261122b-v252-cacc9602f-0338806c3f');
+  const E = await import('../core/erase.js?v=20261122b-v252-c9951b958-05b0ba3e2c');
   const hasVault = (await V.wallets().catch(() => [])).length > 0, kpOn = hasVault && (await V.keyPassphrase().catch(() => ({}))).on;
   const open = E.unsettledPayments(pending(), busy());
   if (open) { modal(`<div class="eyebrow">DELETE DATA</div><h2>A payment may still settle</h2><p class="muted">Wait until every payment you sent from this browser shows as confirmed or failed, then try again. Erasing now would lose track of it.</p><div class="gl-actions"><button class="btn primary" type="button" id="dd-ok">OK</button></div>`, { label: 'Delete data' }); el('dd-ok').onclick = closeModal; return; }

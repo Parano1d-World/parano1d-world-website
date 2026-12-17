@@ -1,4 +1,4 @@
-import { signBytes, forgetIdentity } from './chat-keys.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { signBytes, forgetIdentity } from './chat-keys.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 const te = new TextEncoder();
 
 export async function forgetRequest(identity, nowMs = Date.now()) {

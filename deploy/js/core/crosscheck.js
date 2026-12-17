@@ -1,4 +1,4 @@
-import { apiGet } from './api.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { apiGet } from './api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 const KEY = 'p1w_crosscheck_v1', EVERY_MS = 10 * 60_000;
 const paranoid = () => { try { return localStorage.getItem('parano1d_world_paranoid_v1') === 'on'; } catch { return false; } };
 const saved = () => { try { const v = JSON.parse(localStorage.getItem(KEY) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };

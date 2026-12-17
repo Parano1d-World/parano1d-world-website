@@ -1,10 +1,10 @@
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { modal } from '../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { cachedHoldings, refreshHoldings, collectionsOf, listedOf, inventoryLine, artworkOn } from '../core/holdings.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { hasConsent, requestConsent } from './consent.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { art, nameSpan, gridChoice, nftList, paint, shortId, fmtFloor, forSaleSection, fmtUnits } from './asset-views.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { modal } from '../core/ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from '../core/vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { cachedHoldings, refreshHoldings, collectionsOf, listedOf, inventoryLine, artworkOn } from '../core/holdings.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { hasConsent, requestConsent } from './consent.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { art, nameSpan, gridChoice, nftList, paint, shortId, fmtFloor, forSaleSection, fmtUnits } from './asset-views.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const KEY = 'parano1d_gallery_layout_v1';
 const prefs = () => { let p = {}; try { p = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {  } return { grid: p.grid !== false, columns: [2, 3, 4, 5, 6].includes(p.columns) ? p.columns : 4 }; };
@@ -54,7 +54,16 @@ async function detailHtml(ctx, v, x) {
 }
 function fullScreen(root) {
   const img = root.querySelector('.ga-bigart img'); if (!img) return;
-  modal(`<div class="ga-full"><img alt="NFT artwork, full size" src="${esc(img.src)}"/><div class="row-actions"><a class="btn" href="${esc(img.src)}" download="parano1d-nft.png">Save image</a></div></div>`, { label: 'NFT artwork' });
+  modal(`<div class="ga-full"><img alt="NFT artwork, full size" src="${esc(img.src)}"/><div class="row-actions"><a class="btn" href="${esc(img.src)}" download="parano1d-nft.png">Save image</a><button type="button" class="btn" id="ga-pfp">Save as profile picture</button></div><p class="fine-label" id="ga-pfp-note">A 400 × 400 square from the middle of the art, ready for X's round crop. Made on this device; nothing is uploaded.</p></div>`, { label: 'NFT artwork' });
+  const b = document.getElementById('ga-pfp'); if (b) b.onclick = () => profilePicture(img).catch(() => { const n = document.getElementById('ga-pfp-note'); if (n) n.textContent = 'This artwork could not be turned into a picture here. Use Save image instead.'; });
+}
+export function squareCrop(w, h) { const side = Math.min(w, h); return { sx: Math.floor((w - side) / 2), sy: Math.floor((h - side) / 2), side }; }
+async function profilePicture(img) {
+  if (!img.complete || !img.naturalWidth) await new Promise((res, rej) => { img.onload = res; img.onerror = rej; });
+  const { sx, sy, side } = squareCrop(img.naturalWidth, img.naturalHeight), c = document.createElement('canvas'); c.width = c.height = 400;
+  const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(img, sx, sy, side, side, 0, 0, 400, 400);
+  const blob = await new Promise(res => c.toBlob(res, 'image/png')); if (!blob) throw new Error('no picture');
+  const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = 'parano1d-nft-profile-400.png'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000);
 }
 
 async function draw(ctx) {
@@ -68,7 +77,7 @@ async function draw(ctx) {
     else setHTML(body, await detailHtml(ctx, v, x));
     if (my !== seq) return;
     el('ga-full') && (el('ga-full').onclick = () => fullScreen(body)); el('ga-full2') && (el('ga-full2').onclick = () => fullScreen(body));
-    el('ga-send') && (el('ga-send').onclick = async () => { const w = (await V.wallets()).find(z => z.addresses?.[0]?.address === addr); if (!w) return; const { assetSendSheet } = await import('./assets.js?v=20261122b-v252-cacc9602f-0338806c3f'); assetSendSheet(ctx, w, { sendNft: x.collectionId, serial: String(x.serial) }); });
+    el('ga-send') && (el('ga-send').onclick = async () => { const w = (await V.wallets()).find(z => z.addresses?.[0]?.address === addr); if (!w) return; const { assetSendSheet } = await import('./assets.js?v=20261122b-v252-c9951b958-05b0ba3e2c'); assetSendSheet(ctx, w, { sendNft: x.collectionId, serial: String(x.serial) }); });
   } else {
     setHTML(body, header(ctx, v, Boolean(cid), coll) + `<div id="ga-list">${cid ? (coll ? itemsHtml(v, coll) : empty(v, true)) : collectionsHtml(v)}</div>`);
     bindTools(ctx, body);

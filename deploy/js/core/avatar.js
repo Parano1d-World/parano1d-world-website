@@ -1,6 +1,6 @@
-import { characterSVG, decode, encode, ordered, normalize, OPTIONS, LEGACY, SKIN, HAIR, tintHex } from './avatar-art.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { svgIcon } from './icons.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { state as vaultState } from './vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { characterSVG, decode, encode, ordered, normalize, OPTIONS, LEGACY, SKIN, HAIR, tintHex } from './avatar-art.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { svgIcon } from './icons.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { state as vaultState } from './vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 export const PREFIX = 'Parano1d avatar v1: ';
 export const COLORS = ['Green', 'Cyan', 'Purple', 'Orange', 'Pink'];

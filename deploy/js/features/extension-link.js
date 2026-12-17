@@ -1,10 +1,11 @@
-import { getTheme, isParanoid } from '../core/theme.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { listAccounts, shortAddr } from '../core/accounts.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { logoCard } from './game-connect.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { unlockForm, bindUnlock, confirmWithPin } from './vault-ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { getTheme, isParanoid } from '../core/theme.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from '../core/vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { listAccounts, shortAddr } from '../core/accounts.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { logoCard } from './game-connect.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { unlockForm, bindUnlock, confirmWithPin } from './vault-ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { installHtml, extensionInstalled } from '../core/extension-install.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 export function publicAccounts(ws) {
   const out = ws.map(w => ({ nickname: w.nickname, role: w.role, keyId: w.keyId, address: w.addresses[0].address, source: 'wallet' }));
@@ -15,6 +16,13 @@ export default {
   title: 'Link extension',
   render: () => logoCard('<div class="eyebrow brand-eyebrow"><img src="/parano1d-emblem.png" alt="" width="16" height="16"/>Parano1d World · Browser extension</div><h1 id="gl-title">Link the extension</h1><p class="muted">Loading…</p>'),
   async attach(ctx) {
+    if (!extensionInstalled()) {
+      let hash = ''; try { const m = await (await fetch('/downloads/manifest.json', { redirect: 'error', cache: 'no-store' })).json(); hash = m.files['parano1d-world-extension.zip']?.sha256 || ''; } catch {}
+      setHTML(el('page'), logoCard(`<div class="eyebrow brand-eyebrow"><img src="/parano1d-emblem.png" alt="" width="16" height="16"/>Parano1d World · Browser extension</div><h1 id="gl-title">Get the extension</h1>${installHtml({ hash })}
+        <div class="gl-actions"><button class="btn subtle" type="button" id="xl-recheck">I've added it</button><a class="btn subtle aslink" href="#Wallet">Back to wallet</a></div>`));
+      el('xl-recheck').onclick = () => location.reload();
+      return;
+    }
     const ws = await V.wallets();
     if (ws.length && !V.state().unlocked) {
       setHTML(el('page'), logoCard(`<div class="eyebrow brand-eyebrow"><img src="/parano1d-emblem.png" alt="" width="16" height="16"/>Parano1d World · Browser extension</div><h1 id="gl-title">Unlock to link the extension</h1>${unlockForm('xl-unlock')}`));

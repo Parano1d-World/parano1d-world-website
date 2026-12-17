@@ -1,7 +1,7 @@
-import { esc } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { seriesChart } from '../core/chart.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { listing, listingFact } from '../core/asset-listing.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { provenanceBadge } from '../core/provenance.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { seriesChart } from '../core/chart.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { listing, listingFact } from '../core/asset-listing.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 const S_LISTED = { v: null }; listing().then(L => { S_LISTED.v = L; }, () => {});
 
 const n6 = v => (v == null || !Number.isFinite(v) ? '—' : Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 }));
@@ -70,6 +70,7 @@ export function tokenPage(d, interval) {
   const supply = st.supplyUnits ? Number(st.supplyUnits) / 1e6 : null;
   return `<nav class="xp-crumbs" aria-label="Breadcrumb"><a href="#Explorer">Explorer</a> › <a href="#Explorer/tokens">Tokens</a> › <span${m.metadataHash ? ` data-name="${esc(m.metadataHash)}"` : ''}>${esc(tname(m))}</span></nav>
   <section class="xp-panel xp-detail"><div class="xp-detail-head xp-tokhead">${coin(m)}<div><h2><span${m.metadataHash ? ` data-name="${esc(m.metadataHash)}"` : ''}>${esc(tname(m))}</span> ${stage(m)}</h2><p class="mono xp-break">${esc(m.assetId)}</p></div></div>
+   ${m.assetId === 'd39e112bd3b6fb5bc3d26e9a32676a888850d11de25c8390cd8b5a18e7de4eb8' ? '<a class="sk-link" href="#Staking"><b>Stake ONE</b><span>Lock for 7, 30 or 90 days and earn NOID from the O1 Network Fund</span><i aria-hidden="true">→</i></a>' : ''}
    <div class="xp-tokprice"><strong>${price(m.price)}</strong><span><img class="noid-ico" src="/brand/noid-coin-128.png" alt="" width="16" height="16"/>NOID</span><em class="${dir(m.change24h)}">${pct(m.change24h)} · 24h</em><em class="${dir(m.change1h)}">${pct(m.change1h)} · 1h</em></div>
    <div class="xp-panel-head xp-chart-head"><h3 class="xp-sub">Price <small>candle size</small></h3>${provenanceBadge('node-verified')}</div>
    ${seriesChart({ price: true, key: 'price', label: tname(m) + ' price', unit: ' NOID', candles: (d.candles || []).map(k => ({ ...k, time: k.time })), mode: 'candles', caption: 'last price', ranges: [['1m', '1 m'], ['5m', '5 m'], ['15m', '15 m'], ['1h', '1 h'], ['4h', '4 h']], range: interval, empty: 'Not enough price history yet. The chart fills as new blocks arrive.' })}

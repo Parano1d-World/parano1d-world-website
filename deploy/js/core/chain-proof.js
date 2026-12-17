@@ -1,4 +1,4 @@
-import { Sponge, permute, tagIv } from '../engine/noid-keys.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { Sponge, permute, tagIv } from '../engine/noid-keys.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 export const HEADER_BYTES = 212, TX_LEAVES = 256, CONFIRM_HEADERS = 6;
 const le = (b, o, n) => { let v = 0n; for (let i = n - 1; i >= 0; i--) v = (v << 8n) | BigInt(b[o + i]); return v; };

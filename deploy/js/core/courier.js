@@ -1,4 +1,4 @@
-import { edVerify } from './ed25519.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { edVerify } from './ed25519.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 export const VERSION = 1;
 export const LOBBY = 'parano1d';
 export const MAX_TEXT = 4096;

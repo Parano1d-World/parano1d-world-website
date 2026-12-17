@@ -1,4 +1,4 @@
-import { esc } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { esc } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 export const THEMES = Object.freeze({
   shield:     { name: 'Classic Shield',          group: 'Plain' },

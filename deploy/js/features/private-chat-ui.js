@@ -1,22 +1,22 @@
-import * as Sealed from '../core/sealed.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { chatTextHTML } from '../core/chat-text.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { svgIcon } from '../core/icons.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { attachComposer, closeKeyboard } from '../core/chat-keyboard.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { esc, el } from '../core/dom.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { setHTML } from '../core/html.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { readInvitation } from '../core/courier.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { myContact, makeInvitation, sealText, openDirect, inboxAuth } from '../core/private-chat.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { openDmStore, pullInbox } from '../core/dm-store.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { blocked, blockedStrict, setBlocked, contentReason } from '../core/public-room.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { readContacts, addContact, contactChatIds } from './contacts.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { unlockForm, bindUnlock } from './vault-ui.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { copyText } from '../core/clipboard.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { qrSvg } from './receive.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { chatSetUp, onlineDelivery, completeChatSetup, SETUP_NOTE, SETUP_HINT } from '../core/chat-delivery.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { isParanoid } from '../core/theme.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { looksLikeSecret } from '../core/validation.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { rememberRoot, peerAvatarHTML, parse as parseAvatar, accept as acceptAvatar, displayText as avatarText, selected as selectedAvatar, message as avatarMessage } from '../core/avatar.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import * as Sealed from '../core/sealed.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { chatTextHTML } from '../core/chat-text.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { svgIcon } from '../core/icons.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { attachComposer, closeKeyboard } from '../core/chat-keyboard.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { esc, el } from '../core/dom.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { setHTML } from '../core/html.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from '../core/vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { readInvitation } from '../core/courier.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { myContact, makeInvitation, sealText, openDirect, inboxAuth } from '../core/private-chat.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { openDmStore, pullInbox } from '../core/dm-store.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { blocked, blockedStrict, setBlocked, contentReason } from '../core/public-room.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { readContacts, addContact, contactChatIds } from './contacts.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { unlockForm, bindUnlock } from './vault-ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { copyText } from '../core/clipboard.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { qrSvg } from './receive.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { chatSetUp, onlineDelivery, completeChatSetup, SETUP_NOTE, SETUP_HINT } from '../core/chat-delivery.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { isParanoid } from '../core/theme.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { looksLikeSecret } from '../core/validation.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { rememberRoot, peerAvatarHTML, parse as parseAvatar, accept as acceptAvatar, displayText as avatarText, selected as selectedAvatar, message as avatarMessage } from '../core/avatar.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const NAME_KEY = 'p1w_dm_name_v1', REQ = '__requests__';
 const rail = () => el('private-rail');
@@ -211,8 +211,8 @@ function paymentBubble(m, all = []) {
 }
 const txCache = new Map();
 async function fillTxChecks(root) {
-  const { checkTx } = await import('./receipts.js?v=20261122b-v252-cacc9602f-0338806c3f');
-  const lv = await import('../core/local-verifier.js?v=20261122b-v252-cacc9602f-0338806c3f');
+  const { checkTx } = await import('./receipts.js?v=20261122b-v252-c9951b958-05b0ba3e2c');
+  const lv = await import('../core/local-verifier.js?v=20261122b-v252-c9951b958-05b0ba3e2c');
   if (lv.localVerifyOn()) {
     for (const n of root.querySelectorAll('[data-txcheck]')) {
       const id = n.dataset.txcheck; n.textContent = 'verifying on this device…';
@@ -231,7 +231,7 @@ async function fillTxChecks(root) {
   }
 }
 async function inviteSheet() {
-  const { modal } = await import('../core/ui.js?v=20261122b-v252-cacc9602f-0338806c3f');
+  const { modal } = await import('../core/ui.js?v=20261122b-v252-c9951b958-05b0ba3e2c');
   const link = await makeInvitation(state.idn, state.me);
   modal(`<div class="eyebrow">MY CHAT INVITATION</div><h2>Share privately</h2><p class="muted">Send this to a friend directly (message or QR), never in a public room. They add it, and you add theirs.</p>
    <label class="input-label" for="pc-name">NAME SHOWN TO CONTACTS</label><input id="pc-name" maxlength="64" value="${esc(state.me.name)}"/>

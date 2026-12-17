@@ -1,11 +1,12 @@
-import { apiGet } from '../core/api.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import * as V from '../core/vault.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { cleanRpc, originWarnings, RPC_ERR, CHAIN_ID } from '../core/connect-rules.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { readAddress } from './shared.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { siteStatus } from '../core/site-check.js?v=20261122b-v252-cacc9602f-0338806c3f';
-import { tradeBlockedHere, TRADE_OFF_TEXT } from '../core/regions.js?v=20261122b-v252-cacc9602f-0338806c3f';
+import { apiGet } from '../core/api.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import * as V from '../core/vault.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { cleanRpc, originWarnings, RPC_ERR, CHAIN_ID } from '../core/connect-rules.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { readAddress } from './shared.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { siteStatus } from '../core/site-check.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
+import { tradeBlockedHere, TRADE_OFF_TEXT } from '../core/regions.js?v=20261122b-v252-c9951b958-05b0ba3e2c';
 
 const KEY = 'p1w_sites_v1', $ = id => document.getElementById(id);
+export const CLAIMED = 'Only link if you pressed Connect on this site yourself, just now. A link someone sent you can show any site\u2019s name.';
 export const h = (tag, props = {}, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props)) { if (k === 'class') n.className = v; else if (k.startsWith('on')) n[k] = v; else if (v !== null && v !== undefined && v !== false) n.setAttribute(k, v === true ? '' : v); } for (const c of kids.flat(9)) if (c !== null && c !== undefined && c !== false) n.append(c); return n; };
 export const err = k => ({ error: { code: RPC_ERR[k][0], message: RPC_ERR[k][1] } });
 export const sites = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
@@ -44,7 +45,7 @@ const TITLES = { p1w_link: 'wants to link to this wallet', '': 'is linked to thi
 function siteCard(origin, method) {
   const host = new URL(origin).host, warns = originWarnings(origin);
   return h('div', { class: 'cx-sitewrap' }, unchecked ? h('div', { class: 'cx-band', role: 'alert' }, 'UNCHECKED SITE · ' + host) : null, h('section', { class: 'panel cx-site' }, h('span', { class: 'cx-ic', 'aria-hidden': 'true' }, host.replace(/^www\./, '').slice(0, 1).toUpperCase()),
-    h('div', {}, h('b', { id: 'cx-host' }, host), h('span', { class: 'muted' }, TITLES[method] || 'sent a request'), via ? h('span', { class: 'cx-via' }, via) : null),
+    h('div', {}, h('b', { id: 'cx-host' }, host), h('span', { class: 'muted' }, TITLES[method] || 'sent a request'), via ? h('span', { class: 'cx-via' }, via) : null, via && method !== 'p1w_link' ? h('p', { class: 'cx-claim' }, 'Name given by the link, not checked by this wallet.') : null),
     warns.length ? h('div', { class: 'cx-warn', role: 'alert' }, warns.map(w => h('p', {}, w))) : null));
 }
 function ask(origin, c) {
